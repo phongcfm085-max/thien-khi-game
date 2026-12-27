@@ -150,7 +150,7 @@ func ground():
 		draw_line(p,p+Vector2(4*sin(i+b.ticks*3),2),Color(0.91,0.81,0.27,0.58),1.8)
 	if storm>0:
 		draw_rect(Rect2(Vector2.ZERO,Forest.SIZE),Color(0.05,0.12,0.29,storm*0.34))
-	if b.action=="nova" and not b.fired:
+	if b.action=="meteor" and not b.fired:
 		draw_rect(Rect2(Vector2.ZERO,Forest.SIZE),Color(0.07,0.018,0.095,b.elapsed*0.31))
 		# The warning marks the actual damage radius and follows the selected target.
 		var progress=clampf(b.elapsed/1.33,0.0,1.0)
@@ -214,7 +214,7 @@ func paint_hero():
 			i=mini(7,int(b.elapsed/(0.053 if b.action=="bolt" else 0.079)))
 			if d==3 and i==7:
 				i=6
-		"nova":
+		"nova","meteor":
 			j=d+9
 			i=mini(3,int(b.elapsed*6)) if not b.fired else mini(6,4+int((b.elapsed-1.33)*9))
 			bounce=clampf(b.elapsed*4,0,4)
@@ -323,7 +323,7 @@ func objects():
 		for i in 6:
 			var angle=t*1.4+i*TAU/6
 			diamond(b.pos-Vector2(0,27)+Vector2.from_angle(angle)*43,3.0,Color(0.67,0.95,1.0,ward_alpha))
-	if b.action=="nova" and not b.fired:
+	if b.action in ["nova","meteor"] and not b.fired:
 		var ratio=minf(1,b.elapsed/1.33)
 		magic(10,mini(5,1+int(ratio*6)),b.aim,332,0.62+0.34*ratio,0.83)
 		magic(6,mini(4,1+int(ratio*5)),b.pos,122,1.0,0.53)
@@ -419,7 +419,7 @@ func special(f:Dictionary):
 			draw_arc(p,(0.32+q*0.68)*w*0.5,0,TAU,48,fade(f.tint,1-q),2.6*(1-q)+0.4)
 
 func projectiles():
-	if b.action=="nova" and not b.fired and b.elapsed>=0.75:
+	if b.action=="meteor" and not b.fired and b.elapsed>=0.75:
 		# All meteors converge just before the existing area damage resolves.
 		var fall=clampf((b.elapsed-0.75)/0.58,0.0,1.0)
 		var impact_offsets=[Vector2(-112,-42),Vector2(80,-76),Vector2(0,0),Vector2(-70,83),Vector2(124,55)]
@@ -435,7 +435,7 @@ func projectiles():
 		draw_set_transform(origin+p*zoom,bullet.v.angle(),Vector2(zoom,zoom))
 		magic(12,int(bullet.age*22)%3,-Vector2(w*0.24,0),w)
 		world_transform()
-	if b.action=="nova" and not b.fired:
+	if b.action in ["nova","meteor"] and not b.fired:
 		var p=b.pos-Vector2(0,64+b.elapsed*12)
 		aura(p,107,Color(1,0.54,0.12,0.78))
 		magic(11,mini(7,int(b.elapsed*7)),p,38+b.elapsed*37)
@@ -458,10 +458,10 @@ func world_ui():
 		var p=origin+zoom*n.p-Vector2(0,54*(1-pow(1-q,3)))
 		var s=(33 if n.big else 23)*(1+0.21*sin(minf(q*12,PI)))
 		text_at(n.text,p,int(s),fade(n.tint,minf(1,(1-q)*4)),0,FONT,6)
-	if b.action in ["fall","rise","nova"]:
+	if b.action in ["fall","rise","nova","meteor"]:
 		var p=origin+b.pos*zoom
-		var charging=b.action=="nova"
-		var label="EXPLOSION" if charging else "Kiệt sức"
+		var charging=b.action in ["nova","meteor"]
+		var label=("THIÊN THẠCH" if b.action=="meteor" else "EXPLOSION") if charging else "Kiệt sức"
 		var q=minf(1.0,b.elapsed/1.33) if charging else (b.elapsed+(1.4 if b.action=="rise" else 0.0))/2.03
 		var center=p+Vector2(0,35 if p.y<size.y-104 else -124)
 		text_at(label,center,18,GOLD if charging else BLUE,0,FONT,5)

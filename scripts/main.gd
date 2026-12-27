@@ -1,6 +1,6 @@
 extends "res://scripts/view.gd"
 const Soundstage = preload("res://scripts/audio.gd")
-const KEYMAP = {KEY_J:"bolt",KEY_I:"arc",KEY_K:"fire",KEY_Q:"ward",KEY_L:"nova",KEY_SPACE:"dash",KEY_E:"use"}
+const KEYMAP = {KEY_J:"bolt",KEY_I:"arc",KEY_K:"fire",KEY_Q:"ward",KEY_L:"nova",KEY_U:"meteor",KEY_SPACE:"dash",KEY_E:"use"}
 const SLOTS = {
 	"bolt":[98.0,104.0,92.0,"staff","active","Giữ"],
 	"dash":[206.0,104.0,82.0,"dash","flash","Space"],
@@ -8,9 +8,10 @@ const SLOTS = {
 	"arc":[206.0,205.0,82.0,"arc","arc","I"],
 	"nova":[98.0,306.0,94.0,"ult","nova","L"],
 	"ward":[206.0,306.0,82.0,"ward","ward","Q"],
+	"meteor":[310.0,205.0,82.0,"fireball","flare","U"],
 	"use":[300.0,104.0,73.0,"hand","hand","E"]
 }
-const SKILL_LABELS = {"dash":"Skill 1","bolt":"Skill 2","arc":"Skill 3","fire":"Skill 4","ward":"Skill 5","nova":"Skill 6"}
+const SKILL_LABELS = {"dash":"Skill 1","bolt":"Skill 2","arc":"Skill 3","fire":"Skill 4","ward":"Skill 5","nova":"Skill 6","meteor":"Skill 7"}
 const SETTINGS_FILE = "user://records.cfg"
 var audio = Soundstage.new()
 var page = "title"
@@ -147,11 +148,11 @@ func pointer_down(id:int,p:Vector2):
 		if key=="use" and b.interaction()=="":
 			continue
 		if p.distance_to(skill_center(key)) < SLOTS[key][2]*0.54:
-			if key in ["nova","dash"]:
+			if key in ["nova","meteor","dash"]:
 				aim_pointer=id
 				aim_skill=key
 				aim_start=p
-				aim_world=b.focus_point() if key=="nova" else b.pos+b.face*153.0
+				aim_world=b.focus_point() if key in ["nova","meteor"] else b.pos+b.face*153.0
 				pressed[id]=key
 				return
 			pressed[id]=key
@@ -169,7 +170,7 @@ func drag(id:int,p:Vector2):
 	if id==aim_pointer:
 		if p.distance_to(aim_start)>12.0:
 			var world=(p-origin)/zoom
-			var limit=Battle.REACH+360.0 if aim_skill=="nova" else 153.0
+			var limit=Battle.REACH+360.0 if aim_skill in ["nova","meteor"] else 153.0
 			if b.pos.distance_to(world)>limit:
 				world=b.pos+b.pos.direction_to(world)*limit
 			aim_world=world.clamp(Vector2(68,79),Vector2(1276,685))
@@ -181,8 +182,8 @@ func release(id:int):
 	pressed.erase(id)
 	if id==aim_pointer:
 		var kind=aim_skill
-		if kind=="nova":
-			b.cast_world("nova",aim_world)
+		if kind in ["nova","meteor"]:
+			b.cast_world(kind,aim_world)
 		elif kind=="dash":
 			b.move_dash_to(aim_world)
 		aim_pointer=-99
@@ -423,16 +424,16 @@ func hud():
 		if name!="use" or b.interaction()!="":
 			skill(name)
 	if aim_pointer!=-99:
-		var c=Color("ffb749") if aim_skill=="nova" else Color("8eeaff")
+		var c=Color("ffb749") if aim_skill in ["nova","meteor"] else Color("8eeaff")
 		var screen=origin+aim_world*zoom
-		var radius=(246.0 if aim_skill=="nova" else 18.0)*zoom
+		var radius=(246.0 if aim_skill in ["nova","meteor"] else 18.0)*zoom
 		draw_line(origin+b.pos*zoom,screen,Color(c,0.65),2.0)
 		draw_circle(screen,radius,Color(c,0.10))
 		draw_arc(screen,radius,0,TAU,64,c,3.2)
 		draw_arc(screen,radius*0.78,-PI/4,PI/4,20,Color(c,0.88),2.0)
 		draw_arc(screen,radius*0.78,PI*0.75,PI*1.25,20,Color(c,0.88),2.0)
-		icon("nova" if aim_skill=="nova" else "flash",screen,42,c)
-		text_at("THẢ TAY · VỤ NỔ RỘNG" if aim_skill=="nova" else "THẢ TAY · LƯỚT TỚI",Vector2(size.x*0.5,size.y-84-pad),17,c,0,TITLE,2)
+		icon("nova" if aim_skill in ["nova","meteor"] else "flash",screen,42,c)
+		text_at("THẢ TAY · VỤ NỔ RỘNG" if aim_skill in ["nova","meteor"] else "THẢ TAY · LƯỚT TỚI",Vector2(size.x*0.5,size.y-84-pad),17,c,0,TITLE,2)
 	if b.notice_t>0:
 		text_at(b.notice,Vector2(size.x*0.5,size.y-63-pad),24,fade(GOLD,minf(1,b.notice_t*2)),0,TITLE,5)
 	elif b.message_t>0:
