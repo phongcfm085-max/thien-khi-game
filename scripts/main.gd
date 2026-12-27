@@ -5,7 +5,7 @@ const SLOTS = {
 	"bolt":[98.0,104.0,92.0,"staff","active","Giữ"],
 	"dash":[206.0,104.0,82.0,"dash","flash","Space"],
 	"fire":[98.0,205.0,82.0,"fireball","flare","K"],
-	"arc":[206.0,205.0,82.0,"arc","arc","I"],
+	"arc":[206.0,205.0,82.0,"fireball","flare","I"],
 	"nova":[98.0,306.0,94.0,"ult","nova","L"],
 	"ward":[206.0,306.0,82.0,"ward","ward","Q"],
 	"meteor":[310.0,205.0,82.0,"fireball","flare","U"],
@@ -19,6 +19,9 @@ var back_to = "title"
 var best = 0.0
 var new_record=false
 var stick_id=-99
+var bolt_pointer=-99
+var bolt_start=Vector2.ZERO
+var bolt_direction=Vector2.ZERO
 var aim_pointer=-99
 var aim_skill=""
 var aim_world=Vector2.ZERO
@@ -62,6 +65,9 @@ func save_settings():
 
 func clean_input():
 	stick_id=-99
+	bolt_pointer=-99
+	bolt_direction=Vector2.ZERO
+	b.manual_aim=Vector2.ZERO
 	aim_pointer=-99
 	aim_skill=""
 	analog=Vector2.ZERO
@@ -148,6 +154,13 @@ func pointer_down(id:int,p:Vector2):
 		if key=="use" and b.interaction()=="":
 			continue
 		if p.distance_to(skill_center(key)) < SLOTS[key][2]*0.54:
+			if key=="bolt" and bolt_pointer==-99:
+				bolt_pointer=id
+				bolt_start=p
+				bolt_direction=Vector2.ZERO
+				pressed[id]=key
+				b.press(key)
+				return
 			if key in ["nova","meteor","dash"]:
 				aim_pointer=id
 				aim_skill=key
@@ -167,7 +180,10 @@ func pointer_down(id:int,p:Vector2):
 		b.press("bolt")
 
 func drag(id:int,p:Vector2):
-	if id==aim_pointer:
+	if id==bolt_pointer:
+		var delta=p-bolt_start
+		bolt_direction=delta.normalized() if delta.length()>12.0 else Vector2.ZERO
+	elif id==aim_pointer:
 		if p.distance_to(aim_start)>12.0:
 			var world=(p-origin)/zoom
 			var limit=Battle.REACH+360.0 if aim_skill in ["nova","meteor"] else 153.0
@@ -180,6 +196,10 @@ func drag(id:int,p:Vector2):
 
 func release(id:int):
 	pressed.erase(id)
+	if id==bolt_pointer:
+		bolt_pointer=-99
+		bolt_direction=Vector2.ZERO
+		b.manual_aim=Vector2.ZERO
 	if id==aim_pointer:
 		var kind=aim_skill
 		if kind in ["nova","meteor"]:
@@ -234,6 +254,7 @@ func _physics_process(dt):
 	if page!="game" or size.y>size.x*1.12:
 		return
 	move_vec=(analog+keyboard_dir()).limit_length()
+	b.manual_aim=bolt_direction if bolt_pointer!=-99 else Vector2.ZERO
 	b.tick(dt,move_vec,pressed.values().has("bolt") or Input.is_key_pressed(KEY_J))
 	for s in b.sounds:
 		audio.play(s)
@@ -423,6 +444,15 @@ func hud():
 	for name in SLOTS:
 		if name!="use" or b.interaction()!="":
 			skill(name)
+	if bolt_pointer!=-99:
+		var dir=bolt_direction if not bolt_direction.is_zero_approx() else b.face
+		var start=origin+b.pos*zoom
+		var reach=Battle.REACH*zoom
+		var side=dir.orthogonal()
+		var tip=start+dir*reach
+		draw_colored_polygon(PackedVector2Array([start,tip+side*reach*0.12,tip-side*reach*0.12]),Color(1,0.08,0.08,0.22))
+		draw_line(start,tip+side*reach*0.12,Color(1,0.2,0.15,0.8),2.0)
+		draw_line(start,tip-side*reach*0.12,Color(1,0.2,0.15,0.8),2.0)
 	if aim_pointer!=-99:
 		var c=Color("ffb749") if aim_skill in ["nova","meteor"] else Color("8eeaff")
 		var screen=origin+aim_world*zoom
@@ -480,8 +510,8 @@ func modal():
 		separator(c-Vector2(0,192),195)
 		var help = [
 			["joystick","Di chuyển","Kéo bên trái hoặc dùng WASD. Chạm nhiệm vụ để xem bản đồ."],
-			["staff","Skill 2 · J","Giữ để bắn mục tiêu gần nhất. Mỗi lần trúng hồi 4 mana."],
-			["arc","Skill 3 · I","Đòn quét hình quạt, đánh nhiều quái phía trước. Tốn 14 mana."],
+			["staff","Skill 2 · J","Giữ để bắn; kéo nút để ngắm. Bắn trúng hồi 4 mana."],
+			["fireball","Skill 3 · I","Tích năng lượng, bắn cầu lửa gây nổ. Tốn 14 mana."],
 			["fireball","Skill 4 · K","Tốn 24 mana. Gây sát thương lên các mục tiêu đứng gần nhau."],
 			["ward","Skill 5 · Q","Tốn 20 mana. Hấp thụ tối đa 95 sát thương trong 4,8 giây."],
 			["dash","Skill 1 · Space","Kéo nút tới nơi muốn lướt. Tầm tối đa 153 đơn vị."],

@@ -10,11 +10,13 @@ const RANKS = ["Slime rêu", "Dã thú", "Hộ vệ thạch anh"]
 var map = Forest.new()
 var pos = Forest.START
 var face = Vector2.RIGHT
+var manual_aim = Vector2.ZERO
 var velocity = Vector2.ZERO
 var dash_dir = Vector2.RIGHT
 var knock = Vector2.ZERO
 var shield = 0.0
 var shield_time = 0.0
+var ward_pose = 0.0
 var dash_dest = Vector2.ZERO
 var hp = MAX_HP
 var mp = 100.0
@@ -189,7 +191,10 @@ func start_move(key:String,move:Vector2):
 		if not target and key not in ["nova","meteor"]:
 			target = nearest(REACH,false)
 		aim = target.p if target else pos+face*128.0
-		if pos.distance_to(aim) > 0.5:
+		if key=="bolt" and not manual_aim.is_zero_approx():
+			target={}
+			face=manual_aim.normalized()
+		elif pos.distance_to(aim) > 0.5:
 			face = pos.direction_to(aim)
 		if key in ["nova","meteor"]:
 			sound("charge")
@@ -206,7 +211,10 @@ func start_move(key:String,move:Vector2):
 	enter(key)
 
 func shoot(power:bool):
-	if target and target.hp > 0:
+	if not power and not manual_aim.is_zero_approx():
+		target={}
+		face=manual_aim.normalized()
+	elif target and target.hp > 0:
 		aim = target.p
 		face = pos.direction_to(aim)
 		if face.is_zero_approx():
@@ -234,7 +242,14 @@ func tick_shots(dt:float):
 				break
 		if hit or b.remaining <= 0 or map.blocked(b.p,0.0):
 			var loc = b.p - Vector2(0,15)
-			if b.power:
+			if b.get("charged",false):
+				area(b.p,100,93)
+				fx("blast",loc,0.7,175)
+				fx("ring",b.p,0.45,200)
+				sparks(loc,18,Color("ffbf65"),110)
+				shake=maxf(shake,4.0)
+				sound("blast")
+			elif b.power:
 				area(b.p,76,61)
 				fx("blast",loc,0.53,121)
 				fx("ring",b.p,0.39,150)
@@ -423,6 +438,7 @@ func tick_enemy(e:Dictionary,dt:float):
 func tick_hero(dt:float,move:Vector2,holding:bool):
 	var foot_start=pos
 	elapsed += dt
+	ward_pose=maxf(0.0,ward_pose-dt)
 	invincible = maxf(0.0,invincible-dt)
 	for k in cooldown:
 		cooldown[k] = maxf(0,cooldown[k]-dt)
@@ -455,6 +471,8 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 				action = "idle"
 		"bolt","fire":
 			var power = action=="fire"
+			if not power and not manual_aim.is_zero_approx():
+				face=manual_aim.normalized()
 			desired *= 0.41 if not power else 0.23
 			if elapsed >= (0.32 if power else 0.195) and not fired:
 				shoot(power)
@@ -462,9 +480,13 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 				enter("idle")
 		"arc":
 			desired=Vector2.ZERO
-			if elapsed>=0.24 and not fired:
-				arc()
-			if elapsed>=0.42:
+			if elapsed>=0.65 and not fired:
+				if target and target.hp>0:
+					face=pos.direction_to(target.p)
+				shots.append({"p":pos+face*9,"v":face*285.0,"power":true,"charged":true,"age":0.0,"remaining":REACH+32,"locked":target})
+				fired=true
+				sound("flare")
+			if elapsed>=0.90:
 				enter("idle")
 		"nova":
 			desired = Vector2.ZERO
@@ -667,31 +689,6 @@ func move_dash_to(point:Vector2) -> bool:
 	enter("dash")
 	return true
 
-func arc():
-	fired=true
-	sound("flare")
-	var center=pos+face*165.0
-	var count=0
-	for e in enemies:
-		if e.hp<=0:
-			continue
-		var delta=e.p-pos
-		var forward=delta.dot(face)
-		var lateral=absf(delta.cross(face))
-		if forward>0 and forward<320 and lateral<54+forward*0.37 and map.clear_way(pos,e.p,0):
-			hurt_enemy(e,93,false)
-			e.knock=face*164.0 if e.kind<2 else Vector2.ZERO
-			count+=1
-			fx("impact",e.p-Vector2(0,20),0.32,74,Color("ffbd53"))
-	for i in range(6,0,-1):
-		var point=pos+face*(42+i*41)
-		fx("firewave",point,0.33+i*0.018,46+i*12,Color("ffc25c"),face.rotated((i-3)*0.11))
-	fx("ring",center,0.35,191,Color("ff9a42"))
-	sparks(center,19,Color("ffca72"),133.0)
-	shake=maxf(shake,2.1)
-	if count>0:
-		number(center-Vector2(0,72),"XÉ GIÓ",Color("fff0b1"),true)
-
 func raise_ward():
 	if cooldown.ward>0 or mp<COST.ward:
 		if mp<COST.ward:
@@ -701,6 +698,7 @@ func raise_ward():
 	cooldown.ward=COOLDOWN.ward
 	shield=95.0
 	shield_time=4.8
+	ward_pose=0.30
 	invincible=maxf(invincible,0.12)
 	fx("ward",pos,0.66,120,Color("72dff8"))
 	fx("ring",pos,0.82,104,Color("9fefff"))

@@ -215,7 +215,10 @@ func paint_hero():
 			j=d+4
 		"bolt","fire","arc":
 			j=d+(5 if b.action=="bolt" else 9)
-			i=mini(7,int(b.elapsed/(0.053 if b.action=="bolt" else 0.079)))
+			if b.action=="arc":
+				i=mini(2,int(b.elapsed*4)) if not b.fired else mini(6,3+int((b.elapsed-0.65)*16))
+			else:
+				i=mini(7,int(b.elapsed/(0.053 if b.action=="bolt" else 0.079)))
 			if d==3 and i==7:
 				i=6
 		"nova":
@@ -246,6 +249,12 @@ func paint_hero():
 			if j==24 and i==5:
 				i=4
 			bounce=0
+	if b.ward_pose>0 and b.action in ["idle","run"]:
+		tex=HERO
+		cells=Vector2(128,144)
+		width=52
+		j=d+5
+		i=mini(2,int((0.30-b.ward_pose)*10))
 	p.y-=height*0.5+bounce-2
 	cut(tex,i,j,cells,p,Vector2(width,height),color,flip)
 
@@ -405,19 +414,6 @@ func special(f:Dictionary):
 		"dash_ring":
 			ellipse(p,w*(0.25+q*0.4),w*(0.08+q*0.11),fade(f.tint,0.28*(1-q)))
 			draw_arc(p,w*(0.2+q*0.35),0,TAU,32,fade(f.tint,0.65*(1-q)),1.4)
-		"firewave":
-			var direction:Vector2=f.v.normalized()
-			var side=direction.orthogonal()
-			var spread=10.0+q*33.0
-			var reach=19.0+q*72.0
-			var a=p-direction*reach-side*spread
-			var c=p-direction*reach+side*spread
-			var end=p+direction*(reach*0.52)
-			draw_line(a,end,fade(f.tint,1.0-q*0.72),maxf(2.0,w*(1.0-q)*0.095))
-			draw_line(end,c,fade(Color("fff0a5"),1.0-q),maxf(1.7,w*(1.0-q)*0.068))
-			for i in 5:
-				var arc_point=p+direction*reach*0.24+side*spread*(i/2.0-1.0)
-				aura(arc_point,maxf(3.0,w*(1.0-q)*0.11),fade(f.tint,0.72*(1.0-q)))
 		"ward":
 			aura(p,w*(0.9+q*0.45),fade(Color("71e9ff"),0.52*(1.0-q)))
 			draw_arc(p,w*(0.42+q*0.30),-PI/2+q*TAU,PI/2+q*TAU,32,fade(Color("d2fbff"),1.0-q*0.75),3.2*(1.0-q)+0.7)
@@ -428,6 +424,11 @@ func special(f:Dictionary):
 			draw_arc(p,(0.32+q*0.68)*w*0.5,0,TAU,48,fade(f.tint,1-q),2.6*(1-q)+0.4)
 
 func projectiles():
+	if b.action=="arc" and not b.fired:
+		var charge=clampf(b.elapsed/0.65,0.0,1.0)
+		var orb=b.pos+b.face*16-Vector2(0,29)
+		aura(orb,32+charge*54,Color(1.0,0.35,0.05,0.55))
+		magic(11,mini(5,int(charge*6)),orb,24+charge*42)
 	if b.action=="meteor" and not b.fired and b.elapsed>=0.75:
 		# All meteors converge just before the existing area damage resolves.
 		var fall=clampf((b.elapsed-0.75)/0.58,0.0,1.0)
@@ -439,7 +440,7 @@ func projectiles():
 		world_transform()
 	for bullet in b.shots:
 		var p=bullet.p-Vector2(0,16)
-		var w=61 if bullet.power else 34
+		var w=92 if bullet.get("charged",false) else (61 if bullet.power else 34)
 		aura(p,w*1.85,Color(1,0.33,0.05,0.39))
 		draw_set_transform(origin+p*zoom,bullet.v.angle(),Vector2(zoom,zoom))
 		magic(12,int(bullet.age*22)%3,-Vector2(w*0.24,0),w)
