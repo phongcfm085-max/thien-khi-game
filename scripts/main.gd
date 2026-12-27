@@ -1,4 +1,13 @@
 extends "res://scripts/view.gd"
+const PORTRAIT_READY = preload("res://assets/sliced/megumin_expression_portraits/confident.png")
+const PORTRAIT_CAST = preload("res://assets/sliced/megumin_expression_portraits/charged.png")
+const PORTRAIT_TIRED = preload("res://assets/sliced/megumin_expression_portraits/tired.png")
+const PORTRAIT_HURT = preload("res://assets/sliced/megumin_expression_portraits/sad.png")
+const POTION_HP = preload("res://assets/sliced/inventory_chests_items_cat_and_results/hp_potion.png")
+const POTION_MP = preload("res://assets/sliced/inventory_chests_items_cat_and_results/mana_potion.png")
+const SKILL_ORB_ICON = preload("res://assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/skill_icon_4.png")
+const SKILL_METEOR_ICON = preload("res://assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/skill_icon_3.png")
+const METER_FRAME = preload("res://assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/meter_empty.png")
 const Soundstage = preload("res://scripts/audio.gd")
 const KEYMAP = {KEY_J:"bolt",KEY_I:"arc",KEY_K:"fire",KEY_Q:"ward",KEY_L:"nova",KEY_SPACE:"dash",KEY_E:"use"}
 const SLOTS = {
@@ -8,8 +17,12 @@ const SLOTS = {
 	"arc":[206.0,205.0,82.0,"arc","arc","I"],
 	"nova":[98.0,306.0,94.0,"ult","nova","L"],
 	"ward":[206.0,306.0,82.0,"ward","ward","Q"],
+	"orb":[300.0,205.0,82.0,"core","core","U"],
 	"use":[300.0,104.0,73.0,"hand","hand","E"]
 }
+const SKILL_NAMES = {"bolt":"Đạn phép","arc":"Xé gió","fire":"Hỏa cầu","ward":"Khiên",
+	"dash":"Lướt","nova":"Mưa thiên thạch","orb":"Cầu tích lực"}
+const SKILL_ORDER = ["bolt","dash","fire","arc","nova","ward","orb"]
 const SETTINGS_FILE = "user://records.cfg"
 var audio = Soundstage.new()
 var page = "title"
@@ -21,7 +34,11 @@ var aim_pointer=-99
 var aim_skill=""
 var aim_world=Vector2.ZERO
 var aim_start=Vector2.ZERO
+var aim_stick=Vector2.ZERO
 var aim_charge=0.0
+var skill_order=SKILL_ORDER.duplicate()
+var selected_skill=""
+var inventory_notice=""
 var stick_start=Vector2.ZERO
 var analog=Vector2.ZERO
 var pressed={}
@@ -45,6 +62,14 @@ func _ready():
 		weather=settings.get_value("settings","weather",true)
 		best=settings.get_value("stats","best",0.0)
 		guide_seen=settings.get_value("settings","guide",false)
+		var order = settings.get_value("settings","skill_order",[])
+		if order is Array and order.size() == SKILL_ORDER.size():
+			var sorted_order = order.duplicate()
+			var defaults = SKILL_ORDER.duplicate()
+			sorted_order.sort()
+			defaults.sort()
+			if sorted_order == defaults:
+				skill_order = order
 	mobile = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 	size=get_viewport_rect().size
 	camera_step(0,true)
@@ -56,6 +81,7 @@ func save_settings():
 	settings.set_value("settings","shake",shake_on)
 	settings.set_value("settings","weather",weather)
 	settings.set_value("settings","guide",guide_seen)
+	settings.set_value("settings","skill_order",skill_order)
 	settings.set_value("stats","best",best)
 	settings.save(SETTINGS_FILE)
 
@@ -63,6 +89,8 @@ func clean_input():
 	stick_id=-99
 	aim_pointer=-99
 	aim_skill=""
+	aim_charge=0.0
+	aim_stick=Vector2.ZERO
 	analog=Vector2.ZERO
 	pressed.clear()
 	move_vec=Vector2.ZERO
@@ -83,6 +111,19 @@ func begin():
 		save_settings()
 
 func change(cmd:String):
+	if page=="skills" and cmd.begins_with("slot/"):
+		var choice = cmd.trim_prefix("slot/")
+		if selected_skill.is_empty():
+			selected_skill = choice
+		else:
+			var from_index = skill_order.find(selected_skill)
+			var to_index = skill_order.find(choice)
+			skill_order[from_index] = choice
+			skill_order[to_index] = selected_skill
+			selected_skill = ""
+			save_settings()
+		return
+	selected_skill = ""
 	clean_input()
 	buttons.clear()
 	if not started:
@@ -94,8 +135,17 @@ func change(cmd:String):
 		"pause": page="pause"
 		"continue": page="game"
 		"help","options","map","skills","stats","inventory":
+			inventory_notice=""
 			back_to=page
 			page=cmd
+		"potion_hp","potion_mp":
+			if page=="inventory":
+				var red_flask = cmd=="potion_hp"
+				if b.use_potion(red_flask):
+					inventory_notice = "Đã dùng bình HP" if red_flask else "Đã dùng bình MP"
+					audio.play("pickup")
+				else:
+					inventory_notice = "Đã đầy hoặc hết bình"
 		"return":
 			if page=="stats":
 				page="skills"
@@ -133,7 +183,8 @@ func _notification(what):
 			clean_input()
 
 func skill_center(id:String) -> Vector2:
-	var a=SLOTS[id]
+	var index = skill_order.find(id)
+	var a=SLOTS[SKILL_ORDER[index] if index>=0 else id]
 	return size-Vector2(a[0]+edge,a[1]+pad)
 
 func stick_home() -> Vector2:
@@ -152,12 +203,15 @@ func pointer_down(id:int,p:Vector2):
 		if key=="use" and b.interaction()=="":
 			continue
 		if p.distance_to(skill_center(key)) < SLOTS[key][2]*0.54:
-			if key in ["nova","dash","fire"]:
+			if key in ["nova","dash","orb"]:
+				if aim_pointer!=-99:
+					return
 				aim_pointer=id
 				aim_skill=key
 				aim_start=p
 				aim_charge=0.0
-				aim_world=b.focus_point() if key=="nova" else b.pos+b.face*(300.0 if key=="fire" else 153.0)
+				aim_stick=Vector2.ZERO
+				update_aim()
 				pressed[id]=key
 				return
 			pressed[id]=key
@@ -171,25 +225,31 @@ func pointer_down(id:int,p:Vector2):
 		pressed[id]="bolt"
 		b.press("bolt")
 
+func update_aim():
+	var limit = Battle.REACH+360.0 if aim_skill=="nova" else 300.0 if aim_skill=="orb" else 153.0
+	if aim_stick==Vector2.ZERO:
+		aim_world=b.focus_point() if aim_skill=="nova" else b.pos+b.face*limit
+	else:
+		aim_world=(b.pos+aim_stick*limit).clamp(Vector2(68,79),Vector2(1276,685))
+
 func drag(id:int,p:Vector2):
 	if id==aim_pointer:
-		if p.distance_to(aim_start)>12.0:
-			var limit=Battle.REACH+360.0 if aim_skill=="nova" else 300.0 if aim_skill=="fire" else 153.0
-			var direction=(p-aim_start).limit_length(90.0)/90.0
-			aim_world=(b.pos+direction*limit).clamp(Vector2(68,79),Vector2(1276,685))
+		var delta = p-aim_start
+		aim_stick=delta.limit_length(90.0)/90.0 if delta.length()>12.0 else Vector2.ZERO
+		update_aim()
 	elif id==stick_id:
 		var d=(p-stick_start)/56.0
 		analog=d.limit_length(1.0) if d.length()>0.105 else Vector2.ZERO
 
-func release(id:int):
+func release(id:int, canceled:bool=false):
 	pressed.erase(id)
 	if id==aim_pointer:
 		var kind=aim_skill
-		if kind=="nova":
+		if not canceled and kind=="nova":
 			b.cast_world("nova",aim_world,aim_charge)
-		elif kind=="fire":
+		elif not canceled and kind=="orb":
 			b.cast_orb(aim_world,aim_charge)
-		elif kind=="dash":
+		elif not canceled and kind=="dash":
 			b.move_dash_to(aim_world)
 		aim_pointer=-99
 		aim_skill=""
@@ -199,6 +259,17 @@ func release(id:int):
 		analog=Vector2.ZERO
 
 func _input(event):
+	if event is InputEventKey and event.keycode in [KEY_U,KEY_L]:
+		var spell = "orb" if event.keycode==KEY_U else "nova"
+		if page=="game" and event.pressed and not event.echo and aim_pointer==-99:
+			aim_pointer=-2
+			aim_skill=spell
+			aim_charge=0.0
+			aim_world=b.focus_point() if spell=="nova" else b.pos+b.face*300.0
+		elif not event.pressed and aim_pointer==-2 and aim_skill==spell:
+			aim_world=b.focus_point() if spell=="nova" else b.pos+b.face*300.0
+			release(-2)
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k=event.keycode
 		if k in [KEY_ESCAPE,KEY_P]:
@@ -219,7 +290,7 @@ func _input(event):
 		if event.pressed:
 			pointer_down(event.index,event.position)
 		else:
-			release(event.index)
+			release(event.index, event.canceled)
 	elif event is InputEventScreenDrag:
 		drag(event.index,event.position)
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
@@ -240,8 +311,10 @@ func _physics_process(dt):
 	if page!="game" or size.y>size.x*1.12:
 		return
 	move_vec=(analog+keyboard_dir()).limit_length()
-	if aim_pointer!=-99 and aim_skill in ["nova","fire"]:
-		aim_charge=minf(3.0,aim_charge+dt)
+	if aim_pointer!=-99:
+		update_aim()
+		if aim_skill in ["nova","orb"]:
+			aim_charge=minf(3.0,aim_charge+dt)
 	b.tick(dt,move_vec,pressed.values().has("bolt") or Input.is_key_pressed(KEY_J))
 	for s in b.sounds:
 		audio.play(s)
@@ -369,7 +442,7 @@ func skill(id:String):
 		w*=0.93
 	var r=w*0.433
 	draw_circle(center+Vector2(0,3),r+1,Color(0.02,0.02,0.06,0.49))
-	icon(data[4] if lit else data[3],center,w,WHITE if ready else Color("89839c"))
+	skill_picture(id,center,w,WHITE if ready else Color("89839c"),lit)
 	if not ready:
 		draw_circle(center,r-2,Color(0.04,0.05,0.13,0.55))
 		if cd>0:
@@ -386,16 +459,39 @@ func skill(id:String):
 	if id=="use":
 		text_at("Mở rương" if b.interaction()=="chest" else "Hồi phục",center-Vector2(0,53),17,GOLD)
 
+func imported_icon(texture:Texture2D, center:Vector2, width:float, tint:Color=WHITE):
+	var dimensions = Vector2(width,width*texture.get_height()/texture.get_width())
+	draw_texture_rect(texture,Rect2(center-dimensions*0.5,dimensions),false,tint)
+
+func hero_portrait() -> Texture2D:
+	if b.action in ["hit","dead"]:
+		return PORTRAIT_HURT
+	if b.action in ["fall","rise"] or b.mp<18:
+		return PORTRAIT_TIRED
+	if aim_skill in ["nova","orb"] or b.action=="nova":
+		return PORTRAIT_CAST
+	return PORTRAIT_READY
+
+func skill_picture(id:String, center:Vector2, width:float, tint:Color=WHITE, lit:bool=false):
+	if id=="orb":
+		imported_icon(SKILL_ORB_ICON,center,width,tint)
+	elif id=="nova":
+		imported_icon(SKILL_METEOR_ICON,center,width,tint)
+	else:
+		icon(SLOTS[id][4 if lit else 3],center,width,tint)
+
 func hud():
 	var p=Vector2(edge,17)
 	frame(Rect2(p+Vector2(40,1),Vector2(244,87)),Color("0b1021ce"),Color("987347"),11,1.5)
-	icon("portrait",p+Vector2(43,45),92)
+	imported_icon(hero_portrait(),p+Vector2(43,45),88)
 	text_at("Megumin",p+Vector2(98,16),20,CREAM,-1,TITLE,3)
 	if b.opened:
 		text_at("+25%",p+Vector2(268,17),15,GOLD,1)
 	hud_meter(p+Vector2(97,35),177,17,b.hp/float(Battle.MAX_HP),Color("a31c36"),Color("ee4946"),"%d / %d" % [b.hp,Battle.MAX_HP])
 	hud_meter(p+Vector2(97,63),158,14,b.mp/100.0,Color("1541ae"),Color("419df6"),"%d / 100" % int(b.mp))
 	var rx=size.x-edge
+	draw_texture_rect(METER_FRAME,Rect2(p+Vector2(88,27),Vector2(195,33)),false)
+	draw_texture_rect(METER_FRAME,Rect2(p+Vector2(90,56),Vector2(171,28)),false)
 	icon("pause",Vector2(rx-28,47),56)
 	buttons.pause=Rect2(rx-60,9,73,77)
 	var objective="Diệt quái   %d/5" % mini(5,b.killed)
@@ -435,14 +531,25 @@ func hud():
 	if aim_pointer!=-99:
 		var c=Color("ffb749") if aim_skill=="nova" else Color("8eeaff")
 		var screen=origin+aim_world*zoom
-		var radius=((246.0+aim_charge/3.0*70.0) if aim_skill=="nova" else (18.0+aim_charge/3.0*16.0) if aim_skill=="fire" else 18.0)*zoom
+		if aim_skill=="orb":
+			var charge_ratio = aim_charge/3.0
+			var point = origin+(b.pos-Vector2(0,37))*zoom
+			var width = (28.0+26.0*charge_ratio)*zoom
+			var frame = mini(7,int(charge_ratio*8.0))
+			draw_texture_rect_region(ORB_ART,Rect2(point-Vector2(width,width)*0.5,Vector2(width,width)),
+				Rect2(frame*256,512,256,256))
+		if aim_pointer>=-1:
+			var center = skill_center(aim_skill)
+			draw_arc(center,38,0,TAU,40,fade(c,0.85),2.0)
+			draw_circle(center+aim_stick*33.0,8,fade(c,0.92))
+		var radius=((246.0+aim_charge/3.0*70.0) if aim_skill=="nova" else (18.0+aim_charge/3.0*16.0) if aim_skill=="orb" else 18.0)*zoom
 		draw_line(origin+b.pos*zoom,screen,Color(c,0.65),2.0)
 		draw_circle(screen,radius,Color(c,0.10))
 		draw_arc(screen,radius,0,TAU,64,c,3.2)
 		draw_arc(screen,radius*0.78,-PI/4,PI/4,20,Color(c,0.88),2.0)
 		draw_arc(screen,radius*0.78,PI*0.75,PI*1.25,20,Color(c,0.88),2.0)
 		icon("nova" if aim_skill=="nova" else "flash",screen,42,c)
-		var tip="TÍCH LỰC %.0f%% · THẢ ĐỂ GIÁNG THIÊN THẠCH" % (aim_charge/3.0*100.0) if aim_skill=="nova" else "TÍCH CẦU %.0f%% · THẢ ĐỂ BẮN" % (aim_charge/3.0*100.0) if aim_skill=="fire" else "THẢ TAY · LƯỚT TỚI"
+		var tip="TÍCH LỰC %.0f%% · THẢ ĐỂ GIÁNG THIÊN THẠCH" % (aim_charge/3.0*100.0) if aim_skill=="nova" else "TÍCH CẦU %.0f%% · THẢ ĐỂ BẮN" % (aim_charge/3.0*100.0) if aim_skill=="orb" else "THẢ TAY · LƯỚT TỚI"
 		text_at(tip,Vector2(size.x*0.5,size.y-84-pad),17,c,0,TITLE,2)
 	if b.notice_t>0:
 		text_at(b.notice,Vector2(size.x*0.5,size.y-63-pad),24,fade(GOLD,minf(1,b.notice_t*2)),0,TITLE,5)
@@ -490,12 +597,12 @@ func modal():
 		separator(c-Vector2(0,192),195)
 		var help = [
 			["joystick","Di chuyển","Kéo bên trái hoặc dùng WASD. Chạm nhiệm vụ để xem bản đồ."],
-			["staff","Đạn phép   ·   J","Giữ để bắn mục tiêu gần nhất. Mỗi lần trúng hồi 4 mana."],
+			["staff","Đạn phép   ·   J","Giữ để bắn. Tốn 4 mana mỗi phát, trúng mục tiêu hồi 4 mana."],
 			["arc","Xé gió   ·   I","Đòn quét hình quạt, đánh nhiều quái phía trước. Tốn 14 mana."],
 			["fireball","Hỏa cầu   ·   K","Tốn 24 mana. Gây sát thương lên các mục tiêu đứng gần nhau."],
 			["ward","Khiên   ·   Q","Tốn 20 mana. Hấp thụ tối đa 95 sát thương trong 4,8 giây."],
 			["dash","Lướt   ·   Space","Kéo nút tới nơi muốn lướt. Tầm tối đa 153 đơn vị."],
-			["nova","Explosion   ·   L","Kéo vòng tới nơi muốn nổ. Vùng nổ bán kính 246; tốn 72 mana."],
+			["nova","Mưa thiên thạch   ·   L","Giữ để tích lực, kéo ngắm rồi thả. Tốn 72 mana."],
 			["core","Lõi thạch anh","Hạ 5 quái để gọi hộ vệ. Đánh bại nó rồi nhặt lõi để thắng."]
 		]
 		for i in help.size():
@@ -508,36 +615,41 @@ func modal():
 	if page=="skills":
 		panel(c,Vector2(780,525))
 		text_at("Bàn kỹ năng",c-Vector2(0,218),37,GOLD,0,TITLE,3)
-		text_at("Chọn phép đã mở để xem vị trí phím",c-Vector2(0,178),17,CREAM)
-		var ids=["bolt","arc","fire","ward","dash","nova"]
-		var labels=["Đạn phép","Xé gió","Hỏa cầu","Khiên","Lướt","Explosion"]
-		for i in ids.size():
-			var col=i%3
-			var row=i/3
-			var pos=c+Vector2(-235+col*235,-81+row*136)
-			frame(Rect2(pos-Vector2(99,52),Vector2(198,108)),Color("291c24"),Color("bc8848"),12,2)
-			icon(SLOTS[ids[i]][3],pos-Vector2(51,0),70)
-			text_at(labels[i],pos+Vector2(-4,-12),17,CREAM)
-			text_at(str(SLOTS[ids[i]][5]),pos+Vector2(-4,18),19,GOLD,0,TITLE)
+		var hint = "Chạm một kỹ năng, rồi chạm ô cần đổi"
+		if not selected_skill.is_empty():
+			hint = "Đang chọn "+SKILL_NAMES[selected_skill]+" · Chạm ô đích"
+		text_at(hint,c-Vector2(0,178),17,CREAM)
+		for i in skill_order.size():
+			var key:String = skill_order[i]
+			var pos = c+Vector2(-276+(i%4)*184,-88+floorf(i/4.0)*128)
+			var bounds = Rect2(pos-Vector2(83,53),Vector2(166,112))
+			var highlight = key==selected_skill
+			frame(bounds,Color("563125") if highlight else Color("291c24"),
+				GOLD if highlight else Color("bc8848"),12,2)
+			skill_picture(key,pos-Vector2(0,18),51)
+			text_at(SKILL_NAMES[key],pos+Vector2(0,16),16,CREAM)
+			text_at("%d MP  ·  %s" % [Battle.COST[key],SLOTS[key][5]],pos+Vector2(0,40),14,GOLD)
+			buttons["slot/"+key]=bounds
 		button("stats","Chỉ số",c+Vector2(-128,209),220,51)
 		button("return","Quay lại",c+Vector2(128,209),220,51,true)
 		return
 	if page=="stats":
 		panel(c,Vector2(720,530))
 		text_at("Chỉ số Megumin",c-Vector2(0,217),36,GOLD,0,TITLE,3)
-		icon("portrait",c+Vector2(-230,-78),132)
+		imported_icon(hero_portrait(),c+Vector2(-230,-78),132)
 		var lines=[
 			["Sinh lực", "%d / %d" % [b.hp,Battle.MAX_HP]],
 			["Mana", "%d / 100" % int(b.mp)],
-			["Tốc độ", "135"],
+			["Tốc độ chạy", "135 đơn vị/s"],
+			["Khiên", "%d / 95" % int(b.shield)],
 			["Đạn phép", "18 sát thương"],
-			["Hỏa cầu", "40–65 sát thương"],
+			["Hỏa cầu / Cầu tích lực", "61 / 36–65 sát thương"],
 			["Thiên thạch", "318–388 sát thương"],
 			["Đã gây", str(b.damage_dealt)],
 			["Liên kích cao nhất", str(b.best_combo)]
 		]
 		for i in lines.size():
-			var y=-159+i*43
+			var y=-159+i*38
 			text_at(lines[i][0],c+Vector2(-132,y),18,CREAM,-1)
 			text_at(lines[i][1],c+Vector2(260,y),18,GOLD,1)
 		button("return","Quay lại",c+Vector2(0,212),240,51,true)
@@ -545,16 +657,19 @@ func modal():
 	if page=="inventory":
 		panel(c,Vector2(700,490))
 		text_at("Túi đồ",c-Vector2(0,191),36,GOLD,0,TITLE)
-		icon("red",c+Vector2(-175,-70),72)
-		icon("blue",c+Vector2(175,-70),72)
-		text_at("Bình HP đã nhặt",c+Vector2(-175,-8),19,CREAM)
-		text_at(str(b.red_pickups),c+Vector2(-175,35),27,GOLD,0,TITLE)
-		text_at("Bình MP đã nhặt",c+Vector2(175,-8),19,CREAM)
-		text_at(str(b.blue_pickups),c+Vector2(175,35),27,GOLD,0,TITLE)
-		text_at("Bình tự hồi phục ngay khi nhặt",c+Vector2(0,105),17,BLUE)
+		imported_icon(POTION_HP,c+Vector2(-175,-70),56)
+		imported_icon(POTION_MP,c+Vector2(175,-70),56)
+		text_at("Bình HP",c+Vector2(-175,-8),19,CREAM)
+		text_at(str(b.stored_hp),c+Vector2(-175,35),27,GOLD,0,TITLE)
+		text_at("Bình MP",c+Vector2(175,-8),19,CREAM)
+		text_at(str(b.stored_mp),c+Vector2(175,35),27,GOLD,0,TITLE)
+		button("potion_hp","Dùng bình HP",c+Vector2(-175,86),220,45)
+		button("potion_mp","Dùng bình MP",c+Vector2(175,86),220,45)
+		var hint = inventory_notice if not inventory_notice.is_empty() else "Bình dư khi đầy HP hoặc MP sẽ được cất vào túi"
+		text_at(hint,c+Vector2(0,135),17,BLUE)
 		button("return","Quay lại",c+Vector2(0,183),240,51,true)
 		return
-	panel(c,Vector2(488,650) if page=="pause" else Vector2(488,487))
+	panel(c,Vector2(488,612) if page=="pause" else Vector2(488,487))
 	var heading={"pause":"Tạm dừng","options":"Cài đặt","won":"Chiến thắng","lost":"Thất bại"}[page]
 	text_at(heading,c-Vector2(0,175),40,GOLD,0,TITLE)
 	separator(c-Vector2(0,128),157)
@@ -564,8 +679,8 @@ func modal():
 		button("help","Hướng dẫn",c+Vector2(0,56),276,49)
 		button("skills","Kỹ năng",c+Vector2(0,112),276,49)
 		button("inventory","Túi đồ",c+Vector2(0,166),276,49)
-		button("options","Cài đặt",c+Vector2(0,220),276,49)
-		button("title","Về màn hình chính",c+Vector2(0,274),276,49)
+		button("options","Cài đặt",c+Vector2(0,208),276,43)
+		button("title","Về màn hình chính",c+Vector2(0,257),276,43)
 	elif page=="options":
 		var opts=[["sound","Âm thanh",audio.enabled],["shake","Rung màn hình",shake_on],["weather","Mưa giông",weather]]
 		for i in opts.size():

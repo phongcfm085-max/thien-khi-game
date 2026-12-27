@@ -112,6 +112,30 @@ func _init():
 		b.tick(DT,Vector2.ZERO,true)
 		b.sounds.clear()
 	expect(b.damage_dealt>=54 and b.cooldown.bolt>0,"Holding basic spell repeatedly fires on cooldown")
+	b=Battle.new(19)
+	b.enemies.clear()
+	var ground=Vector2(115,402)
+	expect(b.map.blocked(ground,0.0),"Rock blocks the trail before impact")
+	b.aim=ground
+	b.explode()
+	expect(not b.map.blocked(ground,0.0) and not b.map.broken_patches.is_empty(),
+		"Shockwave clears the destructible rock")
+	b.map.regrow(90.0,PackedVector2Array([ground]))
+	expect(not b.map.blocked(ground,0.0),"Rock does not trap a character during regrowth")
+	b.map.regrow(0.1,PackedVector2Array())
+	expect(b.map.blocked(ground,0.0),"Rock collision returns after regrowth")
+	var meteor_target=b.spawn(1,ground)
+	b.pos=ground
+	b.tick_meteors(0.67)
+	expect(meteor_target.hp==126 and b.meteors.size()==5,"Meteor warning has no impact damage")
+	b.tick_meteors(0.02)
+	expect(meteor_target.hp==56 and b.hp==150 and b.meteors.size()==4,
+		"First meteor lands and only damages enemies")
+	b.drops.append({"p":b.pos,"name":"red","time":1.0})
+	b.tick_pickups(DT)
+	expect(b.stored_hp==1 and b.hp==150,"A potion is stored when HP is full")
+	b.hp=102
+	expect(b.use_potion(true) and b.hp==128 and b.stored_hp==0,"Use a potion from inventory")
 	print(count," checks, ",fails," failures")
 	quit(1 if fails else 0)
 

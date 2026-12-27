@@ -4,9 +4,9 @@
     "name": "circle_0",
     "region": [
       0,
-      70,
-      672,
-      580
+      74,
+      654,
+      570
     ],
     "path": "assets/sliced/combat_magic_circle_and_damage_numbers/circle_0.png",
     "size": [
@@ -22,7 +22,7 @@
     "source": "combat_magic_circle_and_damage_numbers.png",
     "name": "circle_1",
     "region": [
-      672,
+      687,
       70,
       1344,
       580
@@ -42,7 +42,7 @@
     "name": "circle_2",
     "region": [
       1344,
-      70,
+      133,
       2016,
       580
     ],
@@ -61,8 +61,8 @@
     "name": "circle_3",
     "region": [
       2016,
-      70,
-      2688,
+      108,
+      2685,
       580
     ],
     "path": "assets/sliced/combat_magic_circle_and_damage_numbers/circle_3.png",
@@ -80,9 +80,9 @@
     "name": "impact_0",
     "region": [
       0,
-      645,
-      448,
-      1110
+      650,
+      396,
+      1045
     ],
     "path": "assets/sliced/combat_magic_circle_and_damage_numbers/impact_0.png",
     "size": [
@@ -98,10 +98,10 @@
     "source": "combat_magic_circle_and_damage_numbers.png",
     "name": "impact_1",
     "region": [
-      448,
-      645,
+      455,
+      663,
       896,
-      1110
+      1097
     ],
     "path": "assets/sliced/combat_magic_circle_and_damage_numbers/impact_1.png",
     "size": [
@@ -118,9 +118,9 @@
     "name": "impact_2",
     "region": [
       896,
-      645,
-      1344,
-      1110
+      664,
+      1339,
+      1089
     ],
     "path": "assets/sliced/combat_magic_circle_and_damage_numbers/impact_2.png",
     "size": [
@@ -136,10 +136,10 @@
     "source": "combat_magic_circle_and_damage_numbers.png",
     "name": "impact_3",
     "region": [
-      1344,
-      645,
+      1357,
+      684,
       1792,
-      1110
+      1082
     ],
     "path": "assets/sliced/combat_magic_circle_and_damage_numbers/impact_3.png",
     "size": [
@@ -156,9 +156,9 @@
     "name": "impact_4",
     "region": [
       1792,
-      645,
-      2240,
-      1110
+      704,
+      2215,
+      1066
     ],
     "path": "assets/sliced/combat_magic_circle_and_damage_numbers/impact_4.png",
     "size": [
@@ -174,10 +174,10 @@
     "source": "combat_magic_circle_and_damage_numbers.png",
     "name": "impact_5",
     "region": [
-      2240,
-      645,
-      2688,
-      1110
+      2290,
+      718,
+      2632,
+      1052
     ],
     "path": "assets/sliced/combat_magic_circle_and_damage_numbers/impact_5.png",
     "size": [
@@ -191,12 +191,278 @@
   },
   {
     "source": "combat_magic_circle_and_damage_numbers.png",
+    "name": "damage_0",
+    "region": [
+      85,
+      1250,
+      176,
+      1379
+    ],
+    "path": "assets/sliced/combat_magic_circle_and_damage_numbers/damage_0.png",
+    "size": [
+      91,
+      129
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "combat_magic_circle_and_damage_numbers.png",
+    "name": "damage_1",
+    "region": [
+      203,
+      1251,
+      275,
+      1379
+    ],
+    "path": "assets/sliced/combat_magic_circle_and_damage_numbers/damage_1.png",
+    "size": [
+      72,
+      128
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "combat_magic_circle_and_damage_numbers.png",
+    "name": "damage_2",
+    "region": [
+      300,
+      1252,
+      390,
+      1383
+    ],
+    "path": "assets/sliced/combat_magic_circle_and_damage_numbers/damage_2.png",
+    "size": [
+      90,
+      131
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "combat_magic_circle_and_damage_numbers.png",
+    "name": "damage_3",
+    "region": [
+      415,
+      1249,
+      504,
+      1380
+    ],
+    "path": "assets/sliced/combat_magic_circle_and_damage_numbers/damage_3.png",
+    "size": [
+      89,
+      131
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "combat_magic_circle_and_damage_numbers.png",
+    "name": "damage_4",
+    "region": [
+      525,
+      1251,
+      619,
+      1381
+    ],
+    "path": "assets/sliced/combat_magic_circle_and_damage_numbers/damage_4.png",
+    "size": [
+      94,
+      130
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "combat_magic_circle_and_damage_numbers.png",
+    "name": "damage_5",
+    "region": [
+      642,
+      1251,
+      732,
+      1380
+    ],
+    "path": "assets/sliced/combat_magic_circle_and_damage_numbers/damage_5.png",
+    "size": [
+      90,
+      129
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "combat_magic_circle_and_damage_numbers.png",
+    "name": "damage_6",
+    "region": [
+      755,
+      1252,
+      848,
+      1379
+    ],
+    "path": "assets/sliced/combat_magic_circle_and_damage_numbers/damage_6.png",
+    "size": [
+      93,
+      127
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "combat_magic_circle_and_damage_numbers.png",
+    "name": "damage_7",
+    "region": [
+      868,
+      1251,
+      960,
+      1379
+    ],
+    "path": "assets/sliced/combat_magic_circle_and_damage_numbers/damage_7.png",
+    "size": [
+      92,
+      128
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "combat_magic_circle_and_damage_numbers.png",
+    "name": "damage_8",
+    "region": [
+      980,
+      1251,
+      1072,
+      1379
+    ],
+    "path": "assets/sliced/combat_magic_circle_and_damage_numbers/damage_8.png",
+    "size": [
+      92,
+      128
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "combat_magic_circle_and_damage_numbers.png",
+    "name": "damage_9",
+    "region": [
+      1093,
+      1251,
+      1183,
+      1380
+    ],
+    "path": "assets/sliced/combat_magic_circle_and_damage_numbers/damage_9.png",
+    "size": [
+      90,
+      129
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "combat_magic_circle_and_damage_numbers.png",
+    "name": "plus",
+    "region": [
+      1247,
+      1261,
+      1342,
+      1368
+    ],
+    "path": "assets/sliced/combat_magic_circle_and_damage_numbers/plus.png",
+    "size": [
+      95,
+      107
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "combat_magic_circle_and_damage_numbers.png",
+    "name": "minus",
+    "region": [
+      1364,
+      1293,
+      1451,
+      1338
+    ],
+    "path": "assets/sliced/combat_magic_circle_and_damage_numbers/minus.png",
+    "size": [
+      87,
+      45
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "combat_magic_circle_and_damage_numbers.png",
+    "name": "miss",
+    "region": [
+      1910,
+      1257,
+      2185,
+      1373
+    ],
+    "path": "assets/sliced/combat_magic_circle_and_damage_numbers/miss.png",
+    "size": [
+      275,
+      116
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "combat_magic_circle_and_damage_numbers.png",
+    "name": "level_up",
+    "region": [
+      2243,
+      1183,
+      2624,
+      1448
+    ],
+    "path": "assets/sliced/combat_magic_circle_and_damage_numbers/level_up.png",
+    "size": [
+      381,
+      265
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "combat_magic_circle_and_damage_numbers.png",
     "name": "damage_digits",
     "region": [
-      55,
-      1200,
-      1200,
-      1450
+      85,
+      1249,
+      1183,
+      1383
     ],
     "path": "assets/sliced/combat_magic_circle_and_damage_numbers/damage_digits.png",
     "size": [
@@ -212,10 +478,10 @@
     "source": "combat_magic_circle_and_damage_numbers.png",
     "name": "critical",
     "region": [
-      1490,
-      1200,
-      1880,
-      1450
+      1507,
+      1214,
+      1846,
+      1417
     ],
     "path": "assets/sliced/combat_magic_circle_and_damage_numbers/critical.png",
     "size": [
@@ -308,9 +574,9 @@
     "name": "portal_0",
     "region": [
       0,
-      0,
-      448,
-      515
+      41,
+      420,
+      485
     ],
     "path": "assets/sliced/magic_portal_and_world_props/portal_0.png",
     "size": [
@@ -326,10 +592,10 @@
     "source": "magic_portal_and_world_props.png",
     "name": "portal_1",
     "region": [
-      448,
-      0,
-      896,
-      515
+      477,
+      42,
+      867,
+      485
     ],
     "path": "assets/sliced/magic_portal_and_world_props/portal_1.png",
     "size": [
@@ -345,10 +611,10 @@
     "source": "magic_portal_and_world_props.png",
     "name": "portal_2",
     "region": [
-      896,
+      925,
       0,
-      1344,
-      515
+      1315,
+      486
     ],
     "path": "assets/sliced/magic_portal_and_world_props/portal_2.png",
     "size": [
@@ -364,10 +630,10 @@
     "source": "magic_portal_and_world_props.png",
     "name": "portal_3",
     "region": [
-      1344,
-      0,
-      1792,
-      515
+      1373,
+      42,
+      1764,
+      485
     ],
     "path": "assets/sliced/magic_portal_and_world_props/portal_3.png",
     "size": [
@@ -383,10 +649,10 @@
     "source": "magic_portal_and_world_props.png",
     "name": "portal_4",
     "region": [
-      1792,
-      0,
-      2240,
-      515
+      1820,
+      42,
+      2212,
+      485
     ],
     "path": "assets/sliced/magic_portal_and_world_props/portal_4.png",
     "size": [
@@ -402,10 +668,10 @@
     "source": "magic_portal_and_world_props.png",
     "name": "portal_5",
     "region": [
-      2240,
-      0,
-      2688,
-      515
+      2269,
+      45,
+      2668,
+      486
     ],
     "path": "assets/sliced/magic_portal_and_world_props/portal_5.png",
     "size": [
@@ -421,10 +687,10 @@
     "source": "magic_portal_and_world_props.png",
     "name": "obelisk_0",
     "region": [
-      450,
-      530,
-      900,
-      1035
+      522,
+      589,
+      816,
+      993
     ],
     "path": "assets/sliced/magic_portal_and_world_props/obelisk_0.png",
     "size": [
@@ -440,10 +706,10 @@
     "source": "magic_portal_and_world_props.png",
     "name": "obelisk_1",
     "region": [
-      900,
-      530,
-      1350,
-      1035
+      973,
+      555,
+      1275,
+      993
     ],
     "path": "assets/sliced/magic_portal_and_world_props/obelisk_1.png",
     "size": [
@@ -459,10 +725,10 @@
     "source": "magic_portal_and_world_props.png",
     "name": "obelisk_2",
     "region": [
-      1350,
-      530,
-      1800,
-      1035
+      1409,
+      531,
+      1712,
+      992
     ],
     "path": "assets/sliced/magic_portal_and_world_props/obelisk_2.png",
     "size": [
@@ -478,10 +744,10 @@
     "source": "magic_portal_and_world_props.png",
     "name": "obelisk_3",
     "region": [
-      1800,
+      1847,
       530,
-      2250,
-      1035
+      2175,
+      1030
     ],
     "path": "assets/sliced/magic_portal_and_world_props/obelisk_3.png",
     "size": [
@@ -497,10 +763,10 @@
     "source": "magic_portal_and_world_props.png",
     "name": "sign_right",
     "region": [
-      390,
-      1080,
-      710,
-      1490
+      429,
+      1103,
+      657,
+      1457
     ],
     "path": "assets/sliced/magic_portal_and_world_props/sign_right.png",
     "size": [
@@ -516,10 +782,10 @@
     "source": "magic_portal_and_world_props.png",
     "name": "sign_left",
     "region": [
-      780,
-      1080,
-      1100,
-      1490
+      816,
+      1103,
+      1050,
+      1457
     ],
     "path": "assets/sliced/magic_portal_and_world_props/sign_left.png",
     "size": [
@@ -535,10 +801,10 @@
     "source": "magic_portal_and_world_props.png",
     "name": "sign_cross",
     "region": [
-      1170,
-      1060,
-      1510,
-      1490
+      1215,
+      1086,
+      1473,
+      1460
     ],
     "path": "assets/sliced/magic_portal_and_world_props/sign_cross.png",
     "size": [
@@ -554,10 +820,10 @@
     "source": "magic_portal_and_world_props.png",
     "name": "stone",
     "region": [
-      1570,
-      1090,
+      1601,
+      1175,
       1860,
-      1500
+      1467
     ],
     "path": "assets/sliced/magic_portal_and_world_props/stone.png",
     "size": [
@@ -574,9 +840,9 @@
     "name": "notice_board",
     "region": [
       1870,
-      1060,
-      2350,
-      1500
+      1066,
+      2308,
+      1457
     ],
     "path": "assets/sliced/magic_portal_and_world_props/notice_board.png",
     "size": [
@@ -592,10 +858,10 @@
     "source": "inventory_chests_items_cat_and_results.png",
     "name": "hp_potion",
     "region": [
-      50,
-      45,
-      240,
-      330
+      95,
+      109,
+      222,
+      302
     ],
     "path": "assets/sliced/inventory_chests_items_cat_and_results/hp_potion.png",
     "size": [
@@ -611,10 +877,10 @@
     "source": "inventory_chests_items_cat_and_results.png",
     "name": "mana_potion",
     "region": [
-      480,
-      45,
-      675,
-      330
+      512,
+      109,
+      641,
+      302
     ],
     "path": "assets/sliced/inventory_chests_items_cat_and_results/mana_potion.png",
     "size": [
@@ -628,16 +894,54 @@
   },
   {
     "source": "inventory_chests_items_cat_and_results.png",
+    "name": "large_hp_potion",
+    "region": [
+      277,
+      67,
+      442,
+      317
+    ],
+    "path": "assets/sliced/inventory_chests_items_cat_and_results/large_hp_potion.png",
+    "size": [
+      165,
+      250
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "inventory_chests_items_cat_and_results.png",
+    "name": "large_mana_potion",
+    "region": [
+      695,
+      72,
+      862,
+      317
+    ],
+    "path": "assets/sliced/inventory_chests_items_cat_and_results/large_mana_potion.png",
+    "size": [
+      167,
+      245
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "inventory_chests_items_cat_and_results.png",
     "name": "coin",
     "region": [
-      900,
-      50,
-      1080,
-      340
+      901,
+      91,
+      1110,
+      324
     ],
     "path": "assets/sliced/inventory_chests_items_cat_and_results/coin.png",
     "size": [
-      179,
+      209,
       233
     ],
     "pivot": [
@@ -649,15 +953,129 @@
     "source": "inventory_chests_items_cat_and_results.png",
     "name": "crystal",
     "region": [
-      1520,
-      40,
+      1538,
+      57,
       1780,
       345
     ],
     "path": "assets/sliced/inventory_chests_items_cat_and_results/crystal.png",
     "size": [
-      260,
+      242,
       288
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "inventory_chests_items_cat_and_results.png",
+    "name": "coin_stack",
+    "region": [
+      1110,
+      96,
+      1314,
+      320
+    ],
+    "path": "assets/sliced/inventory_chests_items_cat_and_results/coin_stack.png",
+    "size": [
+      204,
+      224
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "inventory_chests_items_cat_and_results.png",
+    "name": "coin_pouch",
+    "region": [
+      1357,
+      102,
+      1540,
+      301
+    ],
+    "path": "assets/sliced/inventory_chests_items_cat_and_results/coin_pouch.png",
+    "size": [
+      183,
+      199
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "inventory_chests_items_cat_and_results.png",
+    "name": "iron_key",
+    "region": [
+      1780,
+      119,
+      1945,
+      288
+    ],
+    "path": "assets/sliced/inventory_chests_items_cat_and_results/iron_key.png",
+    "size": [
+      165,
+      169
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "inventory_chests_items_cat_and_results.png",
+    "name": "gold_key",
+    "region": [
+      1968,
+      96,
+      2155,
+      298
+    ],
+    "path": "assets/sliced/inventory_chests_items_cat_and_results/gold_key.png",
+    "size": [
+      187,
+      202
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "inventory_chests_items_cat_and_results.png",
+    "name": "cabbage",
+    "region": [
+      2193,
+      129,
+      2397,
+      284
+    ],
+    "path": "assets/sliced/inventory_chests_items_cat_and_results/cabbage.png",
+    "size": [
+      204,
+      155
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "inventory_chests_items_cat_and_results.png",
+    "name": "soup",
+    "region": [
+      2433,
+      71,
+      2615,
+      295
+    ],
+    "path": "assets/sliced/inventory_chests_items_cat_and_results/soup.png",
+    "size": [
+      182,
+      224
     ],
     "pivot": [
       0.5,
@@ -668,10 +1086,10 @@
     "source": "inventory_chests_items_cat_and_results.png",
     "name": "chest_0",
     "region": [
-      0,
-      365,
-      445,
-      790
+      86,
+      455,
+      428,
+      773
     ],
     "path": "assets/sliced/inventory_chests_items_cat_and_results/chest_0.png",
     "size": [
@@ -687,10 +1105,10 @@
     "source": "inventory_chests_items_cat_and_results.png",
     "name": "chest_1",
     "region": [
-      445,
-      365,
-      890,
-      790
+      512,
+      423,
+      878,
+      774
     ],
     "path": "assets/sliced/inventory_chests_items_cat_and_results/chest_1.png",
     "size": [
@@ -706,10 +1124,10 @@
     "source": "inventory_chests_items_cat_and_results.png",
     "name": "chest_2",
     "region": [
-      890,
-      365,
+      933,
+      371,
       1335,
-      790
+      772
     ],
     "path": "assets/sliced/inventory_chests_items_cat_and_results/chest_2.png",
     "size": [
@@ -725,10 +1143,10 @@
     "source": "inventory_chests_items_cat_and_results.png",
     "name": "chest_3",
     "region": [
-      1335,
-      365,
-      1780,
-      790
+      1340,
+      384,
+      1747,
+      772
     ],
     "path": "assets/sliced/inventory_chests_items_cat_and_results/chest_3.png",
     "size": [
@@ -742,12 +1160,50 @@
   },
   {
     "source": "inventory_chests_items_cat_and_results.png",
+    "name": "boss_meter",
+    "region": [
+      1820,
+      405,
+      2622,
+      610
+    ],
+    "path": "assets/sliced/inventory_chests_items_cat_and_results/boss_meter.png",
+    "size": [
+      802,
+      205
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "inventory_chests_items_cat_and_results.png",
+    "name": "boss_fill",
+    "region": [
+      1893,
+      633,
+      2545,
+      729
+    ],
+    "path": "assets/sliced/inventory_chests_items_cat_and_results/boss_fill.png",
+    "size": [
+      652,
+      96
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "inventory_chests_items_cat_and_results.png",
     "name": "cat_0",
     "region": [
-      0,
-      825,
-      380,
-      1170
+      91,
+      853,
+      318,
+      1105
     ],
     "path": "assets/sliced/inventory_chests_items_cat_and_results/cat_0.png",
     "size": [
@@ -763,14 +1219,14 @@
     "source": "inventory_chests_items_cat_and_results.png",
     "name": "cat_1",
     "region": [
-      380,
-      825,
-      760,
-      1170
+      387,
+      845,
+      627,
+      1104
     ],
     "path": "assets/sliced/inventory_chests_items_cat_and_results/cat_1.png",
     "size": [
-      373,
+      240,
       259
     ],
     "pivot": [
@@ -782,15 +1238,15 @@
     "source": "inventory_chests_items_cat_and_results.png",
     "name": "cat_2",
     "region": [
-      760,
-      825,
-      1140,
-      1170
+      699,
+      870,
+      965,
+      1105
     ],
     "path": "assets/sliced/inventory_chests_items_cat_and_results/cat_2.png",
     "size": [
-      380,
-      300
+      266,
+      235
     ],
     "pivot": [
       0.5,
@@ -801,15 +1257,15 @@
     "source": "inventory_chests_items_cat_and_results.png",
     "name": "cat_3",
     "region": [
-      1140,
-      825,
-      1520,
-      1170
+      1023,
+      877,
+      1314,
+      1120
     ],
     "path": "assets/sliced/inventory_chests_items_cat_and_results/cat_3.png",
     "size": [
-      380,
-      309
+      291,
+      243
     ],
     "pivot": [
       0.5,
@@ -820,15 +1276,15 @@
     "source": "inventory_chests_items_cat_and_results.png",
     "name": "cat_4",
     "region": [
-      1520,
-      825,
-      1900,
-      1170
+      1348,
+      861,
+      1658,
+      1092
     ],
     "path": "assets/sliced/inventory_chests_items_cat_and_results/cat_4.png",
     "size": [
-      380,
-      227
+      310,
+      231
     ],
     "pivot": [
       0.5,
@@ -839,15 +1295,15 @@
     "source": "inventory_chests_items_cat_and_results.png",
     "name": "cat_5",
     "region": [
-      1900,
-      825,
-      2280,
-      1170
+      1711,
+      941,
+      1967,
+      1100
     ],
     "path": "assets/sliced/inventory_chests_items_cat_and_results/cat_5.png",
     "size": [
-      380,
-      329
+      256,
+      159
     ],
     "pivot": [
       0.5,
@@ -858,15 +1314,91 @@
     "source": "inventory_chests_items_cat_and_results.png",
     "name": "cat_6",
     "region": [
-      2280,
-      825,
-      2660,
-      1170
+      2006,
+      841,
+      2329,
+      1120
     ],
     "path": "assets/sliced/inventory_chests_items_cat_and_results/cat_6.png",
     "size": [
-      325,
-      313
+      323,
+      279
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "inventory_chests_items_cat_and_results.png",
+    "name": "cat_7",
+    "region": [
+      2352,
+      857,
+      2605,
+      1120
+    ],
+    "path": "assets/sliced/inventory_chests_items_cat_and_results/cat_7.png",
+    "size": [
+      253,
+      263
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "inventory_chests_items_cat_and_results.png",
+    "name": "victory",
+    "region": [
+      959,
+      1120,
+      1481,
+      1512
+    ],
+    "path": "assets/sliced/inventory_chests_items_cat_and_results/victory.png",
+    "size": [
+      522,
+      392
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "inventory_chests_items_cat_and_results.png",
+    "name": "defeat",
+    "region": [
+      1532,
+      1184,
+      2056,
+      1443
+    ],
+    "path": "assets/sliced/inventory_chests_items_cat_and_results/defeat.png",
+    "size": [
+      524,
+      259
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "inventory_chests_items_cat_and_results.png",
+    "name": "stage_clear",
+    "region": [
+      2081,
+      1120,
+      2628,
+      1512
+    ],
+    "path": "assets/sliced/inventory_chests_items_cat_and_results/stage_clear.png",
+    "size": [
+      547,
+      392
     ],
     "pivot": [
       0.5,
@@ -877,10 +1409,10 @@
     "source": "inventory_chests_items_cat_and_results.png",
     "name": "inventory_panel",
     "region": [
-      40,
-      1160,
-      930,
-      1490
+      65,
+      1180,
+      901,
+      1451
     ],
     "path": "assets/sliced/inventory_chests_items_cat_and_results/inventory_panel.png",
     "size": [
@@ -896,10 +1428,10 @@
     "source": "fantasy_rpg_ui_hud_and_skill_icons.png",
     "name": "panel",
     "region": [
-      40,
+      64,
       45,
-      1350,
-      760
+      1309,
+      744
     ],
     "path": "assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/panel.png",
     "size": [
@@ -915,10 +1447,10 @@
     "source": "fantasy_rpg_ui_hud_and_skill_icons.png",
     "name": "square_frame",
     "region": [
-      1400,
-      80,
-      2090,
-      750
+      1411,
+      83,
+      2063,
+      727
     ],
     "path": "assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/square_frame.png",
     "size": [
@@ -934,10 +1466,10 @@
     "source": "fantasy_rpg_ui_hud_and_skill_icons.png",
     "name": "round_frame",
     "region": [
-      2130,
-      140,
-      2600,
-      650
+      2179,
+      195,
+      2554,
+      617
     ],
     "path": "assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/round_frame.png",
     "size": [
@@ -953,10 +1485,10 @@
     "source": "fantasy_rpg_ui_hud_and_skill_icons.png",
     "name": "hp_frame",
     "region": [
-      45,
-      785,
-      1000,
-      1030
+      48,
+      805,
+      968,
+      1028
     ],
     "path": "assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/hp_frame.png",
     "size": [
@@ -972,10 +1504,10 @@
     "source": "fantasy_rpg_ui_hud_and_skill_icons.png",
     "name": "mp_frame",
     "region": [
-      1000,
-      785,
-      1980,
-      1030
+      1028,
+      813,
+      1934,
+      1021
     ],
     "path": "assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/mp_frame.png",
     "size": [
@@ -989,12 +1521,88 @@
   },
   {
     "source": "fantasy_rpg_ui_hud_and_skill_icons.png",
+    "name": "meter_empty",
+    "region": [
+      1996,
+      865,
+      2638,
+      972
+    ],
+    "path": "assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/meter_empty.png",
+    "size": [
+      642,
+      107
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "fantasy_rpg_ui_hud_and_skill_icons.png",
+    "name": "hp_fill",
+    "region": [
+      229,
+      1040,
+      879,
+      1138
+    ],
+    "path": "assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/hp_fill.png",
+    "size": [
+      650,
+      98
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "fantasy_rpg_ui_hud_and_skill_icons.png",
+    "name": "mp_fill",
+    "region": [
+      1194,
+      1041,
+      1845,
+      1138
+    ],
+    "path": "assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/mp_fill.png",
+    "size": [
+      651,
+      97
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "fantasy_rpg_ui_hud_and_skill_icons.png",
+    "name": "xp_fill",
+    "region": [
+      2033,
+      1045,
+      2602,
+      1117
+    ],
+    "path": "assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/xp_fill.png",
+    "size": [
+      569,
+      72
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  {
+    "source": "fantasy_rpg_ui_hud_and_skill_icons.png",
     "name": "skill_icon_0",
     "region": [
-      0,
-      1210,
-      335,
-      1500
+      53,
+      1228,
+      280,
+      1461
     ],
     "path": "assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/skill_icon_0.png",
     "size": [
@@ -1010,10 +1618,10 @@
     "source": "fantasy_rpg_ui_hud_and_skill_icons.png",
     "name": "skill_icon_1",
     "region": [
-      335,
-      1210,
-      670,
-      1500
+      388,
+      1233,
+      619,
+      1462
     ],
     "path": "assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/skill_icon_1.png",
     "size": [
@@ -1029,10 +1637,10 @@
     "source": "fantasy_rpg_ui_hud_and_skill_icons.png",
     "name": "skill_icon_2",
     "region": [
-      670,
-      1210,
-      1005,
-      1500
+      727,
+      1233,
+      953,
+      1464
     ],
     "path": "assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/skill_icon_2.png",
     "size": [
@@ -1048,10 +1656,10 @@
     "source": "fantasy_rpg_ui_hud_and_skill_icons.png",
     "name": "skill_icon_3",
     "region": [
-      1005,
-      1210,
-      1340,
-      1500
+      1055,
+      1223,
+      1296,
+      1469
     ],
     "path": "assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/skill_icon_3.png",
     "size": [
@@ -1067,10 +1675,10 @@
     "source": "fantasy_rpg_ui_hud_and_skill_icons.png",
     "name": "skill_icon_4",
     "region": [
-      1340,
-      1210,
-      1675,
-      1500
+      1391,
+      1223,
+      1661,
+      1468
     ],
     "path": "assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/skill_icon_4.png",
     "size": [
@@ -1086,10 +1694,10 @@
     "source": "fantasy_rpg_ui_hud_and_skill_icons.png",
     "name": "skill_icon_5",
     "region": [
-      1675,
-      1210,
-      2010,
-      1500
+      1734,
+      1227,
+      1968,
+      1466
     ],
     "path": "assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/skill_icon_5.png",
     "size": [
@@ -1105,10 +1713,10 @@
     "source": "fantasy_rpg_ui_hud_and_skill_icons.png",
     "name": "skill_icon_6",
     "region": [
-      2010,
-      1210,
-      2345,
-      1500
+      2073,
+      1233,
+      2304,
+      1464
     ],
     "path": "assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/skill_icon_6.png",
     "size": [
@@ -1124,10 +1732,10 @@
     "source": "fantasy_rpg_ui_hud_and_skill_icons.png",
     "name": "skill_icon_7",
     "region": [
-      2345,
-      1210,
-      2680,
-      1500
+      2410,
+      1231,
+      2640,
+      1464
     ],
     "path": "assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/skill_icon_7.png",
     "size": [

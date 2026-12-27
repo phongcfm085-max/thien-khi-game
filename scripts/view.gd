@@ -9,7 +9,14 @@ const NORTH = preload("res://assets/north.png")
 const BEAST = preload("res://assets/beasts.png")
 const MAGIC = preload("res://assets/magic.png")
 const METEOR_SIGIL = preload("res://assets/sliced/combat_magic_circle_and_damage_numbers/circle_1.png")
-const METEOR_IMPACT = preload("res://assets/sliced/combat_magic_circle_and_damage_numbers/impact_2.png")
+const ORB_ART = preload("res://references/blue_magic.png")
+const METEOR_ART = preload("res://references/meteor_shower.png")
+const PORTAL_FRAMES = [
+	preload("res://assets/sliced/magic_portal_and_world_props/portal_3.png"),
+	preload("res://assets/sliced/magic_portal_and_world_props/portal_4.png"),
+	preload("res://assets/sliced/magic_portal_and_world_props/portal_5.png")
+]
+const FOREST_CLEARINGS = preload("res://assets/forest_clearings.png")
 const FONT = preload("res://assets/Inter_700Bold.ttf")
 const TITLE = preload("res://assets/Lora_700Bold.ttf")
 const GOLD = Color("ffda88")
@@ -128,6 +135,17 @@ func screen_transform():
 
 func ground():
 	draw_texture_rect(LAND,Rect2(Vector2.ZERO,Forest.SIZE),false,Color(1.09,1.10,1.09))
+	for index in b.map.broken_patches:
+		var patch = Forest.PATCHES[index]
+		var opacity = b.map.clearing_alpha(index)
+		draw_texture_rect_region(FOREST_CLEARINGS, patch[1], patch[2], Color(1.09,1.10,1.09,opacity))
+		if opacity>0.18:
+			var point:Vector2 = patch[0]
+			ellipse(point, 13, 4.0, Color(0.14,0.10,0.08,opacity*0.7))
+			draw_line(point-Vector2(4,2), point+Vector2(7,2), Color(0.52,0.35,0.23,opacity), 2.0)
+	if b.killed>=5:
+		var portal:Texture2D = PORTAL_FRAMES[int(b.ticks*9.0)%PORTAL_FRAMES.size()]
+		draw_texture_rect(portal,Rect2(634,243,77,86),false,fade(WHITE,minf(1.0,1.5-b.boss_start)))
 	# Replace the far corner of the frame with a foreground grove.
 	icon("canopy",Vector2(1287,715),157,Color("acc2c9"))
 	icon("pine",Vector2(1339,669),103,Color("a3b7c0"))
@@ -303,10 +321,12 @@ func objects():
 			telegraph(e.aim,e.radius,e.timer/e.windup,e.kind==2)
 	for zone in b.hazards:
 		telegraph(zone.p,zone.radius,zone.t/zone.life,true)
-		if zone.get("kind","")=="meteor":
-			var r=zone.radius*1.55
-			var q=clampf(zone.t/zone.life,0,1)
-			draw_texture_rect(METEOR_SIGIL,Rect2(zone.p-Vector2(r,r*0.65),Vector2(r*2,r*1.3)),false,Color(1,0.76,0.67,0.25+q*0.5))
+	for meteor in b.meteors:
+		var progress = clampf(meteor.t/meteor.life,0.0,1.0)
+		telegraph(meteor.p,meteor.radius,progress,true)
+		var extent:float = meteor.radius*0.86
+		draw_texture_rect(METEOR_SIGIL, Rect2(meteor.p-Vector2(extent,extent*0.68),
+			Vector2(extent*2,extent*1.36)),false,Color(1,0.76,0.67,0.25+progress*0.5))
 	ellipse(b.pos,15,5.4,Color(0.05,0.08,0.09,0.50))
 	if b.shield>0:
 		var ward_alpha=clampf(b.shield/95.0,0.35,1.0)*(0.60+0.10*sin(t*6))
@@ -354,7 +374,12 @@ func objects():
 		var base=Vector2(tr[0],tr[1])
 		if b.pos.y<base.y-11 and b.pos.y>base.y-tr[3]-36 and absf(b.pos.x-base.x)<tr[2]*0.6:
 			var src=Rect2(base-Vector2(tr[2]*0.47,tr[3]),Vector2(tr[2],tr[3]*0.78))
-			draw_texture_rect_region(LAND,src,Rect2(src.position*2,src.size*2),Color(1.09,1.1,1.09,0.46))
+			var opacity = 0.46
+			for index in b.map.broken_patches:
+				if Forest.PATCHES[index][0] == base:
+					opacity *= 1.0-b.map.clearing_alpha(index)
+					break
+			draw_texture_rect_region(LAND,src,Rect2(src.position*2,src.size*2),Color(1.09,1.1,1.09,opacity))
 
 
 func special(f:Dictionary):
@@ -362,6 +387,22 @@ func special(f:Dictionary):
 	var p:Vector2=f.p
 	var w:float=f.size
 	match f.name:
+		"debris":
+			var travel:Vector2 = f.v*f.time*(1.0-q*0.3)
+			var center = p+travel-Vector2(0,44.0*sin(q*PI))
+			var angle:float = f.v.angle()+f.time*9.0
+			var corners = PackedVector2Array()
+			for offset in [Vector2(-0.8,-0.2),Vector2(0.12,-0.65),Vector2(0.85,0.3),Vector2(-0.45,0.58)]:
+				corners.append(center+offset.rotated(angle)*w)
+			draw_colored_polygon(corners,fade(f.tint,1.0-q*q))
+		"orb_impact":
+			var frame = mini(6, int(q*7.0))
+			draw_texture_rect_region(ORB_ART,Rect2(p-Vector2(w,w)*0.5,Vector2(w,w)),
+				Rect2(frame*256,1024,256,256),fade(WHITE,1.0-q*q))
+		"meteor_impact":
+			var frame = mini(7, int(q*8.0))
+			draw_texture_rect_region(METEOR_ART,Rect2(p-Vector2(w,w)*0.5,Vector2(w,w)),
+				Rect2(frame*256,256,256,256),fade(WHITE,1.0-q*q))
 		"ghost":
 			var d=hero_row(f.v)
 			cut(HERO,0,d,Vector2(128,144),p-Vector2(0,26),Vector2(52,58),fade(f.tint,0.52*(1-q)))
@@ -408,12 +449,28 @@ func special(f:Dictionary):
 			draw_arc(p,(0.32+q*0.68)*w*0.5,0,TAU,48,fade(f.tint,1-q),2.6*(1-q)+0.4)
 
 func projectiles():
+	for meteor in b.meteors:
+		var remaining:float = meteor.life-meteor.t
+		if remaining>0.36:
+			continue
+		var height = pow(maxf(0.0,remaining/0.36),0.8)
+		var head:Vector2 = meteor.p+Vector2(92,-166)*height
+		var width:float = meteor.radius*1.18
+		var frame = mini(7, 3+int((1.0-height)*5.0))
+		draw_texture_rect_region(METEOR_ART,
+			Rect2(head-Vector2(width*0.34,width*0.7),Vector2(width,width)),
+			Rect2(frame*256,0,256,256))
 	for bullet in b.shots:
 		var p=bullet.p-Vector2(0,16)
 		var w=(48.0+float(bullet.get("charge",0.0))*50.0) if bullet.get("orb",false) else 61 if bullet.power else 34
 		aura(p,w*1.85,Color(1,0.33,0.05,0.39))
 		draw_set_transform(origin+p*zoom,bullet.v.angle(),Vector2(zoom,zoom))
-		magic(12,int(bullet.age*22)%3,-Vector2(w*0.24,0),w)
+		if bullet.get("orb",false):
+			var frame = mini(7, roundi(float(bullet.charge)*7.0))
+			draw_texture_rect_region(ORB_ART,Rect2(-w*0.7,-w*0.5,w,w),
+				Rect2(frame*256,768,256,256))
+		else:
+			magic(12,int(bullet.age*22)%3,-Vector2(w*0.24,0),w)
 		world_transform()
 	if b.action=="nova" and not b.fired:
 		var p=b.pos-Vector2(0,64+b.elapsed*12)
@@ -482,10 +539,6 @@ func paint_game():
 	for f in b.effects:
 		if not f.name in ["scorch","ghost","dust","halo"]:
 			special(f)
-			if f.name=="blast" and f.tint==Color("ff9d36"):
-				var q=clampf(f.time/f.duration,0,1)
-				var r=f.size*(0.28+q*0.35)
-				draw_texture_rect(METEOR_IMPACT,Rect2(f.p-Vector2(r,r),Vector2(r*2,r*2)),false,Color(1,1,1,1-q))
 	screen_transform()
 	weather_layer()
 	world_ui()

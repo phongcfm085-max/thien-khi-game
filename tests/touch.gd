@@ -127,6 +127,27 @@ func run():
 	check(node.page=="map","Quest opens map")
 	node.escape()
 	check(node.page=="game","Dismiss map")
+	node.escape()
+	await process_frame
+	await process_frame
+	tap(node.buttons.skills.get_center())
+	await process_frame
+	await process_frame
+	var old_orb_slot=node.skill_center("orb")
+	tap(node.buttons["slot/orb"].get_center())
+	await process_frame
+	await process_frame
+	tap(node.buttons["slot/fire"].get_center())
+	check(node.skill_order[2]=="orb" and node.skill_center("fire")==old_orb_slot,"Swap spells on the touch bar")
+	node.escape()
+	node.escape()
+	finger(4,node.skill_center("orb"),true)
+	for i in 60:
+		node._physics_process(1.0/60)
+	check(node.b.shots.is_empty() and node.aim_charge>0.95,"Hold orb without firing early")
+	finger(4,node.skill_center("orb"),false)
+	check(node.b.shots.size()==1 and node.b.shots[0].orb and node.b.cooldown.fire==0.0,
+		"Release charged orb without using Fireball cooldown")
 	print(assertions," touch checks, ",errors," failures")
 	node.queue_free()
 	await process_frame

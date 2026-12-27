@@ -1,8 +1,8 @@
 extends RefCounted
 ## Combat runs at a fixed 60 Hz, separately from the view and input layer.
 const Forest = preload("res://scripts/forest.gd")
-const COOLDOWN = {"bolt":0.34,"fire":2.35,"arc":1.65,"ward":7.0,"nova":11.0,"dash":0.85}
-const COST = {"bolt":0,"fire":24,"arc":14,"ward":20,"nova":72,"dash":0}
+const COOLDOWN = {"bolt":0.34,"orb":2.35,"fire":2.35,"arc":1.65,"ward":7.0,"nova":11.0,"dash":0.85}
+const COST = {"bolt":4,"orb":24,"fire":24,"arc":14,"ward":20,"nova":72,"dash":0}
 const MAX_HP = 150
 const REACH = 237.0
 const PALETTE = [Color("b9fb72"),Color("ffc689"),Color("8fedff")]
@@ -23,7 +23,7 @@ var elapsed = 0.0
 var anim = 0.0
 var invincible = 0.0
 var ticks = 0.0
-var cooldown = {"bolt":0.0,"fire":0.0,"arc":0.0,"ward":0.0,"nova":0.0,"dash":0.0}
+var cooldown = {"bolt":0.0,"orb":0.0,"fire":0.0,"arc":0.0,"ward":0.0,"nova":0.0,"dash":0.0}
 var queue = ""
 var buffer = 0.0
 var target = {}
@@ -32,6 +32,7 @@ var fired = false
 var enemies = []
 var shots = []
 var hazards = []
+var meteors = []
 var effects = []
 var numbers = []
 var drops = []
@@ -57,6 +58,8 @@ var best_combo = 0
 var damage_dealt = 0
 var red_pickups = 0
 var blue_pickups = 0
+var stored_hp = 0
+var stored_mp = 0
 var trail = 0.0
 var nova_power = 0.0
 var wind = Vector2.ZERO
@@ -155,6 +158,8 @@ func press(key:String):
 	if key == "use":
 		interact()
 		return
+	if key=="orb":
+		return
 	if COOLDOWN.has(key):
 		if mp < COST[key]:
 			toast("Cần %d mana" % COST[key],0.95)
@@ -195,6 +200,7 @@ func start_move(key:String,move:Vector2):
 		if pos.distance_to(aim) > 0.5:
 			face = pos.direction_to(aim)
 		if key=="nova":
+			nova_power=0.0
 			sound("charge")
 			wind = pos
 			invincible = 1.78
@@ -220,20 +226,23 @@ func shoot(power:bool):
 	sound("flare" if power else "bolt")
 	fired = true
 
-func cast_orb(point:Vector2,charge:float) -> bool:
-	if state!="playing" or hp<=0 or cooldown.fire>0 or mp<COST.fire:
-		toast("Cần %d mana" % COST.fire,0.95)
+func cast_orb(point:Vector2, charge:float) -> bool:
+	if state!="playing" or hp<=0 or action in ["nova","fall","rise","dash","hit","dead"]:
 		return false
-	var dir=pos.direction_to(point)
-	if dir.is_zero_approx():
-		dir=face
-	face=dir
-	var power=clampf(charge/3.0,0.0,1.0)
-	mp-=COST.fire
-	cooldown.fire=COOLDOWN.fire
-	shots.append({"p":pos+dir*18,"v":dir*(205.0-power*45.0),"power":true,"orb":true,"charge":power,"age":0.0,"remaining":300.0,"locked":null})
+	if cooldown.orb>0.0:
+		return false
+	if mp<COST.orb:
+		toast("Cần %d mana" % COST.orb,0.95)
+		return false
+	var direction = pos.direction_to(point)
+	if direction.is_zero_approx():
+		direction = face
+	var power = clampf(charge/3.0,0.0,1.0)
+	mp -= COST.orb
+	cooldown.orb = COOLDOWN.orb
+	shots.append({"p":pos+direction*18,"v":direction*(205.0-power*45.0),"power":true,
+		"orb":true,"charge":power,"age":0.0,"remaining":300.0,"locked":null})
 	sound("flare")
-	fired=true
 	return true
 
 func tick_shots(dt:float):
@@ -257,9 +266,9 @@ func tick_shots(dt:float):
 				var charged=bool(b.get("orb",false))
 				var ratio=float(b.get("charge",0.0))
 				var radius=(72.0+ratio*58.0) if charged else 76.0
-				var damage=(40+roundi(ratio*25.0)) if charged else 61
+				var damage=(36+roundi(ratio*29.0)) if charged else 61
 				area(b.p,radius,damage)
-				fx("blast",loc,0.53,121+ratio*90.0)
+				fx("orb_impact" if charged else "blast",loc,0.53,121+ratio*90.0)
 				fx("ring",b.p,0.39,150+ratio*110.0)
 				shake = maxf(shake,3.5)
 				sound("blast")
@@ -279,27 +288,48 @@ func area(p:Vector2,radius:float,power:int):
 
 func explode():
 	fired = true
-	map.shatter(aim,246.0+nova_power*70.0)
-	for rock_id in map.broken_rocks:
-		var rock=Forest.ROCKS[rock_id]
-		var point=Vector2(rock[0],rock[1])
-		fx("dust",point,0.85,24,Color("b7a68d"),point-aim)
-		sparks(point,5,Color("a68d70"),95.0)
 	sound("boom")
 	flash = 0.92
 	shake = 13.5 + nova_power*5.0
 	freeze = 0.065
-	var radius=246.0+nova_power*70.0
-	var damage=318+roundi(nova_power*70.0)
-	area(aim,radius,damage)
+	var radius = 246.0 + nova_power*70.0
+	var damage = 318 + roundi(nova_power*70.0)
+	fx("ring", aim, 0.85, radius*2.5, Color("ffbd62"))
+	fx("scorch", aim, 7.2, radius*1.4)
+	fx("blast", aim-Vector2(0, 40), 0.85, radius*1.45)
+	for e in enemies:
+		var distance:float = aim.distance_to(e.p)
+		if e.hp>0 and distance<=radius+10:
+			hurt_enemy(e, damage, true)
+			if e.kind<2:
+				e.knock = aim.direction_to(e.p)*lerpf(290.0, 140.0, minf(1.0, distance/radius))
+	for point in map.shatter(aim, radius):
+		fx("dust", point, 0.85, 24, Color("b7a68d"), aim.direction_to(point)*35.0)
+		for fragment in 7:
+			var direction = aim.direction_to(point).rotated(rng.randf_range(-1.0, 1.0))
+			fx("debris", point, rng.randf_range(0.55, 1.1), rng.randf_range(3.0, 8.0),
+				Color("97805a") if fragment%2==0 else Color("5d7438"), direction*rng.randf_range(50,135))
 	for i in 5:
-		var offset=Vector2.ZERO if i==0 else Vector2.from_angle(i*TAU/5.0+ticks)*radius*0.58
-		var point=(aim+offset).clamp(Vector2(68,79),Vector2(1276,685))
-		hazards.append({"p":point,"radius":70.0+nova_power*15.0,"t":0.0,"life":0.68+i*0.36,"damage":70+roundi(nova_power*35.0),"kind":"meteor"})
-		fx("scorch",point,7.2,110+nova_power*20.0)
-		fx("blast",point-Vector2(0,35),0.82,185+nova_power*30.0,Color("ff9d36"))
-		fx("ring",point,0.75,240+nova_power*40.0,Color("ffb34b"))
-		sparks(point-Vector2(0,24),28,Color("ffb530"),180+nova_power*50.0)
+		var angle = i*TAU/5.0 + ticks
+		var offset = Vector2.ZERO if i==0 else Vector2.from_angle(angle)*radius*0.58
+		var point = (aim+offset).clamp(Vector2(68,79),Vector2(1276,685))
+		meteors.append({"p":point, "radius":70.0+nova_power*15.0, "t":0.0,
+			"life":0.68+i*0.36, "damage":70+roundi(nova_power*35.0)})
+
+func tick_meteors(delta:float):
+	for i in range(meteors.size()-1,-1,-1):
+		var meteor = meteors[i]
+		meteor.t += delta
+		if meteor.t < meteor.life:
+			continue
+		meteors.remove_at(i)
+		area(meteor.p, meteor.radius, meteor.damage)
+		fx("meteor_impact", meteor.p-Vector2(0,25), 0.55, meteor.radius*2.1)
+		fx("scorch", meteor.p, 7.2, meteor.radius*1.45)
+		fx("ring", meteor.p, 0.6, meteor.radius*3.0)
+		sparks(meteor.p-Vector2(0,24), 22, Color("ffb530"), 180.0)
+		shake = maxf(shake, 4.0)
+		sound("blast")
 
 func hurt_enemy(e:Dictionary,amount:int,strong:bool):
 	if e.hp<=0:
@@ -545,6 +575,21 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 				fx("dust",pos,0.30,3.2,Color("f0d296"),-face*16.0+Vector2(0,-7))
 				trail=0.19
 
+func use_potion(red_flask:bool) -> bool:
+	if hp<=0 or state!="playing":
+		return false
+	if red_flask:
+		if stored_hp<=0 or hp>=MAX_HP:
+			return false
+		stored_hp-=1
+		hp=mini(MAX_HP,hp+26)
+	else:
+		if stored_mp<=0 or mp>=100.0:
+			return false
+		stored_mp-=1
+		mp=minf(100.0,mp+32)
+	return true
+
 func tick_pickups(dt:float):
 	if hp<=0:
 		return
@@ -556,13 +601,18 @@ func tick_pickups(dt:float):
 			d.p = d.p.move_toward(pos,dt*230.0)
 		if dist<17 and d.time>0.38:
 			var red_flask = d.name=="red"
+			var filled:bool = hp>=MAX_HP if red_flask else mp>=100.0
 			if red_flask:
 				red_pickups += 1
-				hp = mini(MAX_HP,hp+26)
+				stored_hp += 1
 			else:
 				blue_pickups += 1
-				mp = minf(100.0,mp+32)
-			number(pos-Vector2(0,35),"+26 HP" if red_flask else "+32 MP",Color("8dffac") if red_flask else Color("89dfff"))
+				stored_mp += 1
+			if filled:
+				toast("Đã cất bình hồi phục vào túi",1.3)
+			else:
+				use_potion(red_flask)
+				number(pos-Vector2(0,35),"+26 HP" if red_flask else "+32 MP",Color("8dffac") if red_flask else Color("89dfff"))
 			sound("pickup")
 			drops.remove_at(i)
 	if not heart.is_zero_approx():
@@ -572,7 +622,6 @@ func tick_pickups(dt:float):
 			sound("win")
 
 func tick(dt:float,move:Vector2,holding:bool):
-	map.regrow(dt)
 	if state!="playing":
 		return
 	freeze -= dt
@@ -615,21 +664,23 @@ func tick(dt:float,move:Vector2,holding:bool):
 		tick_enemy(e,dt)
 		if e.mode=="dead" and e.timer>0.78:
 			enemies.remove_at(i)
-	for i in range(hazards.size()-1,-1,-1):
-		var zone = hazards[i]
+	tick_meteors(dt)
+	if not map.broken_patches.is_empty():
+		var occupied = PackedVector2Array([pos])
+		for enemy in enemies:
+			if enemy.hp>0:
+				occupied.append(enemy.p)
+		map.regrow(dt, occupied)
+	# A guardian death can clear hazards while they are being resolved.
+	for zone in hazards.duplicate():
+		if not hazards.has(zone):
+			continue
 		zone.t += dt
 		if zone.t>=zone.life:
-			if zone.get("kind", "") == "meteor":
-				area(zone.p, zone.radius, zone.damage)
-				fx("blast",zone.p-Vector2(0,25),0.65,zone.radius*2.6)
-				fx("ring",zone.p,0.6,zone.radius*3.0)
-				sound("blast")
-				hazards.remove_at(i)
-				continue
+			hazards.erase(zone)
 			fx("quake",zone.p,0.4,zone.radius*2.4,Color("b5a0ff"))
 			if zone.p.distance_to(pos)<=zone.radius:
 				hurt_hero(24,zone.origin)
-			hazards.remove_at(i)
 	tick_pickups(dt)
 	path_cd -= dt
 	if path_cd<=0:

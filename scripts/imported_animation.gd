@@ -4,7 +4,9 @@ extends Node2D
 @export_enum("portal", "circle", "impact") var kind = "portal":
 	set(value):
 		kind = value
-		queue_redraw()
+		if is_node_ready():
+			elapsed = 0.0
+			load_frames()
 @export var frame_duration = 0.12
 @export var display_size = Vector2(96, 112)
 var elapsed = 0.0

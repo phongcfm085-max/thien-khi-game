@@ -48,24 +48,56 @@ const STONES = Rect2(1083,448,109,29)
 const STEP = 14
 var coast = PackedVector2Array(SHORE)
 var grid = AStarGrid2D.new()
-var broken_rocks = {}
+const PATCHES = preload("res://scripts/forest_patches.gd").PATCHES
+const RESTORE_DELAY = 90.0
+const REGROW_DURATION = 16.0
+var broken_patches = {}
+var rock_patches = {}
 
-func shatter(p:Vector2,radius:float):
-	for i in ROCKS.size():
-		var rock=ROCKS[i]
-		if p.distance_to(Vector2(rock[0],rock[1]))<radius:
-			broken_rocks[i]=90.0
-	refresh_grid()
+func shatter(point:Vector2, radius:float) -> PackedVector2Array:
+	var debris = PackedVector2Array()
+	for index in PATCHES.size():
+		var anchor:Vector2 = PATCHES[index][0]
+		if point.distance_to(anchor) >= radius:
+			continue
+		if not broken_patches.has(index):
+			debris.append(anchor)
+		broken_patches[index] = RESTORE_DELAY
+	if not debris.is_empty():
+		refresh_grid()
+	return debris
 
-func regrow(dt:float):
-	var changed=false
-	for i in broken_rocks.keys():
-		broken_rocks[i]-=dt
-		if broken_rocks[i]<=0:
-			broken_rocks.erase(i)
-			changed=true
+func regrow(delta:float, occupied:PackedVector2Array):
+	var changed = false
+	for index in broken_patches.keys():
+		broken_patches[index] = maxf(0.0, broken_patches[index]-delta)
+		if broken_patches[index] > 0.0:
+			continue
+		var is_occupied = false
+		for rock_index in rock_patches:
+			if rock_patches[rock_index] != index:
+				continue
+			for point in occupied:
+				if inside_rock(point, ROCKS[rock_index], 12.0):
+					is_occupied = true
+					break
+			if is_occupied:
+				break
+		if not is_occupied:
+			broken_patches.erase(index)
+			changed = true
 	if changed:
 		refresh_grid()
+
+func clearing_alpha(index:int) -> float:
+	return smoothstep(0.0, REGROW_DURATION, broken_patches.get(index, 0.0))
+
+func inside_rock(point:Vector2, rock:Array, radius:float) -> bool:
+	var dx:float = point.x-rock[0]
+	var dy:float = point.y-rock[1]
+	if absf(dx)>rock[2]+radius or absf(dy)>rock[3]+radius:
+		return false
+	return Vector2(dx/(rock[2]+radius), dy/(rock[3]+radius)).length_squared()<1.0
 
 func refresh_grid():
 	for x in range(96):
@@ -74,6 +106,14 @@ func refresh_grid():
 			grid.set_point_solid(c,blocked(grid.get_point_position(c),10.0))
 
 func _init():
+	for i in ROCKS.size():
+		var point = Vector2(ROCKS[i][0], ROCKS[i][1])
+		if point.distance_to(CHEST)<28 or point.distance_to(SHRINE)<28:
+			continue
+		for j in PATCHES.size():
+			if Geometry2D.is_point_in_polygon(point, PackedVector2Array(PATCHES[j][3])):
+				rock_patches[i] = j
+				break
 	grid.region = Rect2i(0,0,96,54)
 	grid.cell_size = Vector2(STEP, STEP)
 	grid.offset = Vector2(7,7)
@@ -91,13 +131,9 @@ func blocked(p: Vector2, radius:float = 8.0) -> bool:
 		if r.grow(radius).has_point(p):
 			return true
 	for i in ROCKS.size():
-		if broken_rocks.has(i):
+		if broken_patches.has(rock_patches.get(i, -1)):
 			continue
-		var c=ROCKS[i]
-		if absf(p.x-c[0]) > c[2]+radius or absf(p.y-c[1]) > c[3]+radius:
-			continue
-		var v = (p-Vector2(c[0],c[1])) / Vector2(c[2]+radius,c[3]+radius)
-		if v.length_squared() < 1:
+		if inside_rock(p, ROCKS[i], radius):
 			return true
 	for l in LOGS:
 		if absf(p.x-l[0]) > 130 or absf(p.y-l[1]) > 80:

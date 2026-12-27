@@ -11,19 +11,24 @@ Chạm ô nhiệm vụ ở góc trên bên phải để mở bản đồ. Nhân 
 | Cảm ứng | Phím | Tác dụng |
 | --- | --- | --- |
 | Kéo bên trái | WASD hoặc phím mũi tên | Đi chậm hoặc chạy theo hướng kéo |
-| Giữ nút gậy phép | J | Tự bắn liên tục mục tiêu gần nhất. Hồi 4 mana khi trúng |
+| Giữ nút gậy phép | J | Tự bắn liên tục mục tiêu gần nhất. Tốn 4 mana và hồi 4 mana khi trúng |
 | Xé gió | I | Quét hình quạt phía trước, tốn 14 mana |
 | Quả cầu lửa | K | Tốn 24 mana. Đánh lan quanh điểm chạm |
 | Khiên ma pháp | Q | Hấp thụ tối đa 95 sát thương trong 4,8 giây, tốn 20 mana |
 | Chiếc ủng | Space | Chạm để lướt theo hướng đang nhìn; kéo nút tới điểm muốn lướt trên điện thoại |
-| Vụ nổ lớn | L | Chạm để dùng nhanh; kéo nút tới điểm muốn nổ, bán kính nổ 246, tốn 72 mana |
+| Mưa thiên thạch | L | Kéo để ngắm, giữ tối đa 3 giây để tăng vùng nổ, rồi thả. Tốn 72 mana |
+| Cầu tích lực | U | Kéo để ngắm, giữ tối đa 3 giây để tăng kích thước và sát thương. Tốn 24 mana |
 | Bàn tay | E | Mở rương hoặc hồi phục ở đền |
 | Ô nhiệm vụ | M | Xem bản đồ hoặc trở về |
 | Nút tạm dừng | P hoặc Esc | Tạm dừng, chỉnh âm thanh, rung màn hình hoặc mưa giông |
 
 Vòng đỏ cho biết vùng sắp trúng đòn. Đợi khi viền vàng gần khép kín rồi lướt ra ngoài. Hộ vệ đổi đòn khi còn nửa máu. Kéo Explosion ra xa tâm quái để tấn công ngoài tầm với; dùng Khiên khi không kịp né.
 
-Cài đặt và kỷ lục được lưu cục bộ trong user://records.cfg. Trở về màn hình chính sẽ kết thúc lượt hiện tại.
+Trong **Tạm dừng → Kỹ năng**, chạm hai ô để đổi chỗ các nút cảm ứng. Phím bàn phím giữ theo từng phép. Bình nhặt khi HP hoặc MP đã đầy được cất vào **Túi đồ** để dùng sau.
+
+Sóng xung kích dọn một số cụm cây, bụi và đá đã được tách khỏi nền. Cảnh vật bắt đầu mọc lại sau khoảng 74 giây và phục hồi sau 90 giây.
+
+Cài đặt, cách xếp nút và kỷ lục được lưu cục bộ trong user://records.cfg. Trở về màn hình chính sẽ kết thúc lượt hiện tại.
 
 ## Mở dự án
 
@@ -59,7 +64,7 @@ godot --headless --path . --script res://tests/touch.gd
 godot --headless --path . --script res://tests/playthrough.gd
 ```
 
-Hai bộ đầu kiểm tra 29 tình huống gameplay và 13 thao tác cảm ứng mô phỏng. Bộ cuối chơi trọn màn bằng lệnh di chuyển và kỹ năng. Chạy cảnh tests/replay.tscn để xem lại lộ trình, hoặc dùng Movie Maker ở 30 FPS để quay. Các tệp kiểm thử được loại khỏi bản xuất.
+Hai bộ đầu kiểm tra gameplay và thao tác cảm ứng mô phỏng. Bộ cuối chơi trọn màn bằng lệnh di chuyển và kỹ năng. Chạy cảnh tests/replay.tscn để xem lại lộ trình, hoặc dùng Movie Maker ở 30 FPS để quay. Các tệp kiểm thử được loại khỏi bản xuất.
 
 ## Tư liệu
 
