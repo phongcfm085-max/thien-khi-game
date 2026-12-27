@@ -1,8 +1,8 @@
 extends RefCounted
 ## Combat runs at a fixed 60 Hz, separately from the view and input layer.
 const Forest = preload("res://scripts/forest.gd")
-const COOLDOWN = {"bolt":0.34,"fire":2.35,"arc":1.65,"ward":7.0,"nova":11.0,"dash":0.85}
-const COST = {"bolt":0,"fire":24,"arc":14,"ward":20,"nova":72,"dash":0}
+const COOLDOWN = {"bolt":0.34,"fire":2.35,"arc":1.65,"ward":7.0,"nova":11.0,"dash":0.85,"meteor":9.0}
+const COST = {"bolt":0,"fire":24,"arc":14,"ward":20,"nova":72,"dash":0,"meteor":50}
 const MAX_HP = 150
 const REACH = 237.0
 const PALETTE = [Color("b9fb72"),Color("ffc689"),Color("8fedff")]
@@ -23,7 +23,7 @@ var elapsed = 0.0
 var anim = 0.0
 var invincible = 0.0
 var ticks = 0.0
-var cooldown = {"bolt":0.0,"fire":0.0,"arc":0.0,"ward":0.0,"nova":0.0,"dash":0.0}
+var cooldown = {"bolt":0.0,"fire":0.0,"arc":0.0,"ward":0.0,"nova":0.0,"dash":0.0,"meteor":0.0}
 var queue = ""
 var buffer = 0.0
 var target = {}
@@ -170,7 +170,7 @@ func start_move(key:String,move:Vector2):
 		return
 	if cooldown[key] > 0 or mp < COST[key]:
 		return
-	if action in ["fall","rise","nova","dash","dead"]:
+	if action in ["fall","rise","nova","meteor","dash","dead"]:
 		return
 	if not action in ["idle","run"] and key != "dash":
 		return
@@ -185,13 +185,13 @@ func start_move(key:String,move:Vector2):
 		sound("dash")
 		trail = 0.0
 	else:
-		target = nearest(REACH+20,false) if key=="nova" else nearest(REACH)
-		if not target and key!="nova":
+		target = nearest(REACH+20,false) if key in ["nova","meteor"] else nearest(REACH)
+		if not target and key not in ["nova","meteor"]:
 			target = nearest(REACH,false)
 		aim = target.p if target else pos+face*128.0
 		if pos.distance_to(aim) > 0.5:
 			face = pos.direction_to(aim)
-		if key=="nova":
+		if key in ["nova","meteor"]:
 			sound("charge")
 			wind = pos
 			invincible = 1.78
@@ -474,6 +474,21 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 				explode()
 			if elapsed >= 1.68:
 				enter("fall")
+		"meteor":
+			desired = Vector2.ZERO
+			if elapsed < 1.05 and target and target.hp>0:
+				aim = target.p
+			if elapsed >= 1.33 and not fired:
+				fired=true
+				area(aim,246,200)
+				fx("blast",aim-Vector2(0,30),0.8,270)
+				fx("ring",aim,0.65,360)
+				fx("scorch",aim,4.0,260)
+				sparks(aim,40,Color("ffb530"),200)
+				shake=maxf(shake,7.0)
+				sound("boom")
+			if elapsed>=1.55:
+				enter("idle")
 		"dash":
 			desired = Vector2.ZERO
 			var remaining=pos.distance_to(dash_dest)
@@ -508,7 +523,12 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 	if action in ["run","dash"]:
 		var distance=pos.distance_to(foot_start)
 		if distance>0.08:
-			anim+=distance/58.0*8.0
+			# Keep the walk cycle tied to actual travel, but let a full run cycle
+			# take about two thirds of a second. Dash only advances a few frames.
+			if action=="dash":
+				anim+=distance/153.0*3.0
+			else:
+				anim+=distance/135.0*12.0
 			if action=="run" and trail<=0:
 				fx("dust",pos,0.30,3.2,Color("f0d296"),-face*16.0+Vector2(0,-7))
 				trail=0.19
@@ -601,13 +621,13 @@ func tick(dt:float,move:Vector2,holding:bool):
 				break
 
 func cast_world(key:String,point:Vector2) -> bool:
-	if key != "nova":
+	if key not in ["nova","meteor"]:
 		press(key)
 		return true
-	if state!="playing" or hp<=0:
+	if state!="playing" or hp<=0 or action not in ["idle","run"]:
 		return false
-	if cooldown.nova>0 or mp<COST.nova:
-		toast("Vụ nổ cần %d MP" % COST.nova,0.95)
+	if cooldown[key]>0 or mp<COST[key]:
+		toast("Cần %d MP hoặc chờ hồi chiêu" % COST[key],0.95)
 		return false
 	if pos.distance_to(point)>REACH+360:
 		point=pos+pos.direction_to(point)*(REACH+360)
@@ -616,16 +636,16 @@ func cast_world(key:String,point:Vector2) -> bool:
 	target={}
 	aim=point
 	face=pos.direction_to(point)
-	mp-=COST.nova
-	cooldown.nova=COOLDOWN.nova
+	mp-=COST[key]
+	cooldown[key]=COOLDOWN[key]
 	queue=""
 	invincible=1.78
-	enter("nova")
+	enter(key)
 	sound("charge")
 	return true
 
 func move_dash_to(point:Vector2) -> bool:
-	if state!="playing" or hp<=0 or cooldown.dash>0 or action in ["nova","fall","rise","dead"]:
+	if state!="playing" or hp<=0 or cooldown.dash>0 or action in ["nova","meteor","fall","rise","dead"]:
 		return false
 	var delta=point-pos
 	if delta.length()<10:
