@@ -152,6 +152,12 @@ func ground():
 		draw_rect(Rect2(Vector2.ZERO,Forest.SIZE),Color(0.05,0.12,0.29,storm*0.34))
 	if b.action=="nova" and not b.fired:
 		draw_rect(Rect2(Vector2.ZERO,Forest.SIZE),Color(0.07,0.018,0.095,b.elapsed*0.31))
+		# The warning marks the actual damage radius and follows the selected target.
+		var progress=clampf(b.elapsed/1.33,0.0,1.0)
+		var radius=246.0
+		draw_circle(b.aim,radius,Color(0.72,0.035,0.035,0.13))
+		draw_arc(b.aim,radius,0,TAU,96,Color(1.0,0.16,0.12,0.88),3.0,true)
+		draw_arc(b.aim,radius-6,-PI/2,-PI/2+TAU*progress,96,Color(1.0,0.48,0.29,0.92),3.0,true)
 
 func hero_row(dir:Vector2) -> int:
 	if absf(dir.x)>absf(dir.y):
