@@ -21,6 +21,7 @@ var aim_pointer=-99
 var aim_skill=""
 var aim_world=Vector2.ZERO
 var aim_start=Vector2.ZERO
+var aim_charge=0.0
 var stick_start=Vector2.ZERO
 var analog=Vector2.ZERO
 var pressed={}
@@ -150,6 +151,7 @@ func pointer_down(id:int,p:Vector2):
 				aim_pointer=id
 				aim_skill=key
 				aim_start=p
+				aim_charge=0.0
 				aim_world=b.focus_point() if key=="nova" else b.pos+b.face*153.0
 				pressed[id]=key
 				return
@@ -179,11 +181,12 @@ func release(id:int):
 	if id==aim_pointer:
 		var kind=aim_skill
 		if kind=="nova":
-			b.cast_world("nova",aim_world)
+			b.cast_world("nova",aim_world,aim_charge)
 		elif kind=="dash":
 			b.move_dash_to(aim_world)
 		aim_pointer=-99
 		aim_skill=""
+		aim_charge=0.0
 	if id==stick_id:
 		stick_id=-99
 		analog=Vector2.ZERO
@@ -230,6 +233,8 @@ func _physics_process(dt):
 	if page!="game" or size.y>size.x*1.12:
 		return
 	move_vec=(analog+keyboard_dir()).limit_length()
+	if aim_pointer!=-99 and aim_skill=="nova":
+		aim_charge=minf(3.0,aim_charge+dt)
 	b.tick(dt,move_vec,pressed.values().has("bolt") or Input.is_key_pressed(KEY_J))
 	for s in b.sounds:
 		audio.play(s)
@@ -423,14 +428,14 @@ func hud():
 	if aim_pointer!=-99:
 		var c=Color("ffb749") if aim_skill=="nova" else Color("8eeaff")
 		var screen=origin+aim_world*zoom
-		var radius=(246.0 if aim_skill=="nova" else 18.0)*zoom
+		var radius=((246.0+aim_charge/3.0*70.0) if aim_skill=="nova" else 18.0)*zoom
 		draw_line(origin+b.pos*zoom,screen,Color(c,0.65),2.0)
 		draw_circle(screen,radius,Color(c,0.10))
 		draw_arc(screen,radius,0,TAU,64,c,3.2)
 		draw_arc(screen,radius*0.78,-PI/4,PI/4,20,Color(c,0.88),2.0)
 		draw_arc(screen,radius*0.78,PI*0.75,PI*1.25,20,Color(c,0.88),2.0)
 		icon("nova" if aim_skill=="nova" else "flash",screen,42,c)
-		text_at("THẢ TAY · VỤ NỔ RỘNG" if aim_skill=="nova" else "THẢ TAY · LƯỚT TỚI",Vector2(size.x*0.5,size.y-84-pad),17,c,0,TITLE,2)
+		text_at(("TÍCH LỰC %.0f%% · THẢ ĐỂ GIÁNG THIÊN THẠCH" % (aim_charge/3.0*100.0)) if aim_skill=="nova" else "THẢ TAY · LƯỚT TỚI",Vector2(size.x*0.5,size.y-84-pad),17,c,0,TITLE,2)
 	if b.notice_t>0:
 		text_at(b.notice,Vector2(size.x*0.5,size.y-63-pad),24,fade(GOLD,minf(1,b.notice_t*2)),0,TITLE,5)
 	elif b.message_t>0:

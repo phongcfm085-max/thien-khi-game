@@ -56,6 +56,7 @@ var combo_time = 0.0
 var best_combo = 0
 var damage_dealt = 0
 var trail = 0.0
+var nova_power = 0.0
 var wind = Vector2.ZERO
 var notice = ""
 var notice_t = 0.0
@@ -258,14 +259,19 @@ func explode():
 	fired = true
 	sound("boom")
 	flash = 0.92
-	shake = 13.5
+	shake = 13.5 + nova_power*5.0
 	freeze = 0.065
-	area(aim,246,318)
-	fx("scorch",aim,7.2,324)
-	fx("pillar",aim,1.35,504)
-	fx("ring",aim,0.84,556)
-	fx("blast",aim-Vector2(0,50),1.12,408)
-	sparks(aim-Vector2(0,36),74,Color("ffb530"),350.0)
+	var radius=246.0+nova_power*70.0
+	var damage=318+roundi(nova_power*70.0)
+	area(aim,radius,damage)
+	for i in 5:
+		var offset=Vector2.ZERO if i==0 else Vector2.from_angle(i*TAU/5.0+ticks)*radius*0.58
+		var point=(aim+offset).clamp(Vector2(68,79),Vector2(1276,685))
+		hazards.append({"p":point,"radius":70.0+nova_power*15.0,"t":0.68+i*0.16,"life":0.68+i*0.16,"damage":0,"kind":"meteor"})
+		fx("scorch",point,7.2,110+nova_power*20.0)
+		fx("blast",point-Vector2(0,35),0.82,185+nova_power*30.0,Color("ff9d36"))
+		fx("ring",point,0.75,240+nova_power*40.0,Color("ffb34b"))
+		sparks(point-Vector2(0,24),28,Color("ffb530"),180+nova_power*50.0)
 
 func hurt_enemy(e:Dictionary,amount:int,strong:bool):
 	if e.hp<=0:
@@ -598,7 +604,7 @@ func tick(dt:float,move:Vector2,holding:bool):
 				assist = route[i]
 				break
 
-func cast_world(key:String,point:Vector2) -> bool:
+func cast_world(key:String,point:Vector2,charge:float=0.0) -> bool:
 	if key != "nova":
 		press(key)
 		return true
@@ -615,6 +621,7 @@ func cast_world(key:String,point:Vector2) -> bool:
 	aim=point
 	face=pos.direction_to(point)
 	mp-=COST.nova
+	nova_power=clampf(charge/3.0,0.0,1.0)
 	cooldown.nova=COOLDOWN.nova
 	queue=""
 	invincible=1.78
