@@ -404,7 +404,7 @@ func special(f:Dictionary):
 func projectiles():
 	for bullet in b.shots:
 		var p=bullet.p-Vector2(0,16)
-		var w=61 if bullet.power else 34
+		var w=(48.0+float(bullet.get("charge",0.0))*50.0) if bullet.get("orb",false) else 61 if bullet.power else 34
 		aura(p,w*1.85,Color(1,0.33,0.05,0.39))
 		draw_set_transform(origin+p*zoom,bullet.v.angle(),Vector2(zoom,zoom))
 		magic(12,int(bullet.age*22)%3,-Vector2(w*0.24,0),w)

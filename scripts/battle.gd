@@ -218,6 +218,22 @@ func shoot(power:bool):
 	sound("flare" if power else "bolt")
 	fired = true
 
+func cast_orb(point:Vector2,charge:float) -> bool:
+	if state!="playing" or hp<=0 or cooldown.fire>0 or mp<COST.fire:
+		toast("Cần %d mana" % COST.fire,0.95)
+		return false
+	var dir=pos.direction_to(point)
+	if dir.is_zero_approx():
+		dir=face
+	face=dir
+	var power=clampf(charge/3.0,0.0,1.0)
+	mp-=COST.fire
+	cooldown.fire=COOLDOWN.fire
+	shots.append({"p":pos+dir*18,"v":dir*(205.0-power*45.0),"power":true,"orb":true,"charge":power,"age":0.0,"remaining":300.0,"locked":null})
+	sound("flare")
+	fired=true
+	return true
+
 func tick_shots(dt:float):
 	for i in range(shots.size()-1,-1,-1):
 		var b = shots[i]
@@ -236,9 +252,13 @@ func tick_shots(dt:float):
 		if hit or b.remaining <= 0 or map.blocked(b.p,0.0):
 			var loc = b.p - Vector2(0,15)
 			if b.power:
-				area(b.p,76,61)
-				fx("blast",loc,0.53,121)
-				fx("ring",b.p,0.39,150)
+				var charged=bool(b.get("orb",false))
+				var ratio=float(b.get("charge",0.0))
+				var radius=(72.0+ratio*58.0) if charged else 76.0
+				var damage=(40+roundi(ratio*25.0)) if charged else 61
+				area(b.p,radius,damage)
+				fx("blast",loc,0.53,121+ratio*90.0)
+				fx("ring",b.p,0.39,150+ratio*110.0)
 				shake = maxf(shake,3.5)
 				sound("blast")
 			elif hit:

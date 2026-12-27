@@ -147,12 +147,12 @@ func pointer_down(id:int,p:Vector2):
 		if key=="use" and b.interaction()=="":
 			continue
 		if p.distance_to(skill_center(key)) < SLOTS[key][2]*0.54:
-			if key in ["nova","dash"]:
+			if key in ["nova","dash","fire"]:
 				aim_pointer=id
 				aim_skill=key
 				aim_start=p
 				aim_charge=0.0
-				aim_world=b.focus_point() if key=="nova" else b.pos+b.face*153.0
+				aim_world=b.focus_point() if key=="nova" else b.pos+b.face*(300.0 if key=="fire" else 153.0)
 				pressed[id]=key
 				return
 			pressed[id]=key
@@ -169,7 +169,7 @@ func pointer_down(id:int,p:Vector2):
 func drag(id:int,p:Vector2):
 	if id==aim_pointer:
 		if p.distance_to(aim_start)>12.0:
-			var limit=Battle.REACH+360.0 if aim_skill=="nova" else 153.0
+			var limit=Battle.REACH+360.0 if aim_skill=="nova" else 300.0 if aim_skill=="fire" else 153.0
 			var direction=(p-aim_start).limit_length(90.0)/90.0
 			aim_world=(b.pos+direction*limit).clamp(Vector2(68,79),Vector2(1276,685))
 	elif id==stick_id:
@@ -182,6 +182,8 @@ func release(id:int):
 		var kind=aim_skill
 		if kind=="nova":
 			b.cast_world("nova",aim_world,aim_charge)
+		elif kind=="fire":
+			b.cast_orb(aim_world,aim_charge)
 		elif kind=="dash":
 			b.move_dash_to(aim_world)
 		aim_pointer=-99
@@ -233,7 +235,7 @@ func _physics_process(dt):
 	if page!="game" or size.y>size.x*1.12:
 		return
 	move_vec=(analog+keyboard_dir()).limit_length()
-	if aim_pointer!=-99 and aim_skill=="nova":
+	if aim_pointer!=-99 and aim_skill in ["nova","fire"]:
 		aim_charge=minf(3.0,aim_charge+dt)
 	b.tick(dt,move_vec,pressed.values().has("bolt") or Input.is_key_pressed(KEY_J))
 	for s in b.sounds:
@@ -428,14 +430,15 @@ func hud():
 	if aim_pointer!=-99:
 		var c=Color("ffb749") if aim_skill=="nova" else Color("8eeaff")
 		var screen=origin+aim_world*zoom
-		var radius=((246.0+aim_charge/3.0*70.0) if aim_skill=="nova" else 18.0)*zoom
+		var radius=((246.0+aim_charge/3.0*70.0) if aim_skill=="nova" else (18.0+aim_charge/3.0*16.0) if aim_skill=="fire" else 18.0)*zoom
 		draw_line(origin+b.pos*zoom,screen,Color(c,0.65),2.0)
 		draw_circle(screen,radius,Color(c,0.10))
 		draw_arc(screen,radius,0,TAU,64,c,3.2)
 		draw_arc(screen,radius*0.78,-PI/4,PI/4,20,Color(c,0.88),2.0)
 		draw_arc(screen,radius*0.78,PI*0.75,PI*1.25,20,Color(c,0.88),2.0)
 		icon("nova" if aim_skill=="nova" else "flash",screen,42,c)
-		text_at(("TÍCH LỰC %.0f%% · THẢ ĐỂ GIÁNG THIÊN THẠCH" % (aim_charge/3.0*100.0)) if aim_skill=="nova" else "THẢ TAY · LƯỚT TỚI",Vector2(size.x*0.5,size.y-84-pad),17,c,0,TITLE,2)
+		var tip="TÍCH LỰC %.0f%% · THẢ ĐỂ GIÁNG THIÊN THẠCH" % (aim_charge/3.0*100.0) if aim_skill=="nova" else "TÍCH CẦU %.0f%% · THẢ ĐỂ BẮN" % (aim_charge/3.0*100.0) if aim_skill=="fire" else "THẢ TAY · LƯỚT TỚI"
+		text_at(tip,Vector2(size.x*0.5,size.y-84-pad),17,c,0,TITLE,2)
 	if b.notice_t>0:
 		text_at(b.notice,Vector2(size.x*0.5,size.y-63-pad),24,fade(GOLD,minf(1,b.notice_t*2)),0,TITLE,5)
 	elif b.message_t>0:
