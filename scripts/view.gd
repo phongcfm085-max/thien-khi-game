@@ -179,7 +179,7 @@ func paint_hero():
 	var color=WHITE
 	var bounce = sin(b.ticks*2.2)*0.85
 	var seq = [0,2,3,1][d]
-	if b.invincible>0 and b.action!="nova" and b.action!="dead":
+	if b.invincible>0 and b.action not in ["nova","meteor","dead"]:
 		color=Color(1.3,1.23,1.2,0.7+0.28*cos(b.ticks*42))
 	match b.action:
 		"run","dash":
@@ -214,11 +214,16 @@ func paint_hero():
 			i=mini(7,int(b.elapsed/(0.053 if b.action=="bolt" else 0.079)))
 			if d==3 and i==7:
 				i=6
-		"nova","meteor":
+		"nova":
 			j=d+9
 			i=mini(3,int(b.elapsed*6)) if not b.fired else mini(6,4+int((b.elapsed-1.33)*9))
 			bounce=clampf(b.elapsed*4,0,4)
 			color=Color(1.35,1.12,1.04)
+		"meteor":
+			# The staff casting frames give the meteor spell its own gesture.
+			j=d+5
+			i=mini(2,int(b.elapsed*2.5)) if not b.fired else mini(6,3+int((b.elapsed-1.33)*14))
+			bounce=sin(b.elapsed*4.0)*0.6
 		"hit":
 			j=13+seq
 			i=mini(3,int(b.elapsed/0.075))
