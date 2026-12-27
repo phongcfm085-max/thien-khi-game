@@ -10,6 +10,7 @@ const SLOTS = {
 	"ward":[206.0,306.0,82.0,"ward","ward","Q"],
 	"use":[300.0,104.0,73.0,"hand","hand","E"]
 }
+const SKILL_LABELS = {"dash":"Skill 1","bolt":"Skill 2","arc":"Skill 3","fire":"Skill 4","ward":"Skill 5","nova":"Skill 6"}
 const SETTINGS_FILE = "user://records.cfg"
 var audio = Soundstage.new()
 var page = "title"
@@ -367,12 +368,11 @@ func skill(id:String):
 			text_at("%.1f" % cd,center,23,CREAM)
 		else:
 			text_at(str(Battle.COST[id])+" MP",center,16,BLUE)
-	if not mobile:
-		var k=data[5]
+	if SKILL_LABELS.has(id):
+		var label=SKILL_LABELS[id]
 		var p=center+Vector2(0,r-2)
-		var ww=55 if k.length()>1 else 25
-		frame(Rect2(p-Vector2(ww/2.0,11),Vector2(ww,22)),Color("161426"),Color("b18b52"),4,1.4)
-		text_at(k,p,14,CREAM)
+		frame(Rect2(p-Vector2(32,10),Vector2(64,20)),Color("161426"),Color("b18b52"),4,1.4)
+		text_at(label,p,13,CREAM)
 	if id=="use":
 		text_at("Mở rương" if b.interaction()=="chest" else "Hồi phục",center-Vector2(0,53),17,GOLD)
 
@@ -479,12 +479,12 @@ func modal():
 		separator(c-Vector2(0,192),195)
 		var help = [
 			["joystick","Di chuyển","Kéo bên trái hoặc dùng WASD. Chạm nhiệm vụ để xem bản đồ."],
-			["staff","Đạn phép   ·   J","Giữ để bắn mục tiêu gần nhất. Mỗi lần trúng hồi 4 mana."],
-			["arc","Xé gió   ·   I","Đòn quét hình quạt, đánh nhiều quái phía trước. Tốn 14 mana."],
-			["fireball","Hỏa cầu   ·   K","Tốn 24 mana. Gây sát thương lên các mục tiêu đứng gần nhau."],
-			["ward","Khiên   ·   Q","Tốn 20 mana. Hấp thụ tối đa 95 sát thương trong 4,8 giây."],
-			["dash","Lướt   ·   Space","Kéo nút tới nơi muốn lướt. Tầm tối đa 153 đơn vị."],
-			["nova","Explosion   ·   L","Kéo vòng tới nơi muốn nổ. Vùng nổ bán kính 246; tốn 72 mana."],
+			["staff","Skill 2 · J","Giữ để bắn mục tiêu gần nhất. Mỗi lần trúng hồi 4 mana."],
+			["arc","Skill 3 · I","Đòn quét hình quạt, đánh nhiều quái phía trước. Tốn 14 mana."],
+			["fireball","Skill 4 · K","Tốn 24 mana. Gây sát thương lên các mục tiêu đứng gần nhau."],
+			["ward","Skill 5 · Q","Tốn 20 mana. Hấp thụ tối đa 95 sát thương trong 4,8 giây."],
+			["dash","Skill 1 · Space","Kéo nút tới nơi muốn lướt. Tầm tối đa 153 đơn vị."],
+			["nova","Skill 6 · L","Kéo vòng tới nơi muốn nổ. Vùng nổ bán kính 246; tốn 72 mana."],
 			["core","Lõi thạch anh","Hạ 5 quái để gọi hộ vệ. Đánh bại nó rồi nhặt lõi để thắng."]
 		]
 		for i in help.size():
