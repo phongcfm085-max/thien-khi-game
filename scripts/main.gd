@@ -93,7 +93,7 @@ func change(cmd:String):
 		"start": begin()
 		"pause": page="pause"
 		"continue": page="game"
-		"help","options","map","skills","stats":
+		"help","options","map","skills","stats","inventory":
 			back_to=page
 			page=cmd
 		"return":
@@ -117,7 +117,7 @@ func escape():
 	match page:
 		"game": change("pause")
 		"pause": change("continue")
-		"map","help","options","skills","stats": change("return")
+		"map","help","options","skills","stats","inventory": change("return")
 		"won","lost": change("title")
 		"title":
 			if OS.has_feature("android"):
@@ -208,7 +208,7 @@ func _input(event):
 				change("start")
 			elif page=="pause":
 				change("continue")
-			elif page in ["options","help","map","skills","stats"]:
+			elif page in ["options","help","map","skills","stats","inventory"]:
 				change("return")
 		elif k==KEY_M and page in ["game","map"]:
 			change("map" if page=="game" else "return")
@@ -542,7 +542,19 @@ func modal():
 			text_at(lines[i][1],c+Vector2(260,y),18,GOLD,1)
 		button("return","Quay lại",c+Vector2(0,212),240,51,true)
 		return
-	panel(c,Vector2(488,487))
+	if page=="inventory":
+		panel(c,Vector2(700,490))
+		text_at("Túi đồ",c-Vector2(0,191),36,GOLD,0,TITLE)
+		icon("red",c+Vector2(-175,-70),72)
+		icon("blue",c+Vector2(175,-70),72)
+		text_at("Bình HP đã nhặt",c+Vector2(-175,-8),19,CREAM)
+		text_at(str(b.red_pickups),c+Vector2(-175,35),27,GOLD,0,TITLE)
+		text_at("Bình MP đã nhặt",c+Vector2(175,-8),19,CREAM)
+		text_at(str(b.blue_pickups),c+Vector2(175,35),27,GOLD,0,TITLE)
+		text_at("Bình tự hồi phục ngay khi nhặt",c+Vector2(0,105),17,BLUE)
+		button("return","Quay lại",c+Vector2(0,183),240,51,true)
+		return
+	panel(c,Vector2(488,650) if page=="pause" else Vector2(488,487))
 	var heading={"pause":"Tạm dừng","options":"Cài đặt","won":"Chiến thắng","lost":"Thất bại"}[page]
 	text_at(heading,c-Vector2(0,175),40,GOLD,0,TITLE)
 	separator(c-Vector2(0,128),157)
@@ -551,8 +563,9 @@ func modal():
 		button("map","Bản đồ",c-Vector2(0,6),276,49)
 		button("help","Hướng dẫn",c+Vector2(0,56),276,49)
 		button("skills","Kỹ năng",c+Vector2(0,112),276,49)
-		button("options","Cài đặt",c+Vector2(0,166),276,49)
-		button("title","Về màn hình chính",c+Vector2(0,220),276,49)
+		button("inventory","Túi đồ",c+Vector2(0,166),276,49)
+		button("options","Cài đặt",c+Vector2(0,220),276,49)
+		button("title","Về màn hình chính",c+Vector2(0,274),276,49)
 	elif page=="options":
 		var opts=[["sound","Âm thanh",audio.enabled],["shake","Rung màn hình",shake_on],["weather","Mưa giông",weather]]
 		for i in opts.size():

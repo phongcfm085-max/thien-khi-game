@@ -55,6 +55,8 @@ var combo = 0
 var combo_time = 0.0
 var best_combo = 0
 var damage_dealt = 0
+var red_pickups = 0
+var blue_pickups = 0
 var trail = 0.0
 var nova_power = 0.0
 var wind = Vector2.ZERO
@@ -549,8 +551,10 @@ func tick_pickups(dt:float):
 		if dist<17 and d.time>0.38:
 			var red_flask = d.name=="red"
 			if red_flask:
+				red_pickups += 1
 				hp = mini(MAX_HP,hp+26)
 			else:
+				blue_pickups += 1
 				mp = minf(100.0,mp+32)
 			number(pos-Vector2(0,35),"+26 HP" if red_flask else "+32 MP",Color("8dffac") if red_flask else Color("89dfff"))
 			sound("pickup")
