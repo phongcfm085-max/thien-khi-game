@@ -287,7 +287,7 @@ func explode():
 	for i in 5:
 		var offset=Vector2.ZERO if i==0 else Vector2.from_angle(i*TAU/5.0+ticks)*radius*0.58
 		var point=(aim+offset).clamp(Vector2(68,79),Vector2(1276,685))
-		hazards.append({"p":point,"radius":70.0+nova_power*15.0,"t":0.68+i*0.16,"life":0.68+i*0.16,"damage":0,"kind":"meteor"})
+		hazards.append({"p":point,"radius":70.0+nova_power*15.0,"t":0.0,"life":0.68+i*0.36,"damage":70+roundi(nova_power*35.0),"kind":"meteor"})
 		fx("scorch",point,7.2,110+nova_power*20.0)
 		fx("blast",point-Vector2(0,35),0.82,185+nova_power*30.0,Color("ff9d36"))
 		fx("ring",point,0.75,240+nova_power*40.0,Color("ffb34b"))
@@ -608,6 +608,13 @@ func tick(dt:float,move:Vector2,holding:bool):
 		var zone = hazards[i]
 		zone.t += dt
 		if zone.t>=zone.life:
+			if zone.get("kind", "") == "meteor":
+				area(zone.p, zone.radius, zone.damage)
+				fx("blast",zone.p-Vector2(0,25),0.65,zone.radius*2.6)
+				fx("ring",zone.p,0.6,zone.radius*3.0)
+				sound("blast")
+				hazards.remove_at(i)
+				continue
 			fx("quake",zone.p,0.4,zone.radius*2.4,Color("b5a0ff"))
 			if zone.p.distance_to(pos)<=zone.radius:
 				hurt_hero(24,zone.origin)
