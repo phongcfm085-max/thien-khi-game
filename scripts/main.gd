@@ -96,7 +96,12 @@ func change(cmd:String):
 		"help","options","map","skills","stats":
 			back_to=page
 			page=cmd
-		"return": page=back_to
+		"return":
+			if page=="stats":
+				page="skills"
+				back_to="pause"
+			else:
+				page=back_to
 		"title": page="title"
 		"sound":
 			audio.enable(not audio.enabled)
