@@ -97,7 +97,11 @@ func pointer(p:Vector2,angle:float,col:Color):
 func camera_step(dt:float,snap=false):
 	var dst = b.pos+b.velocity*0.29
 	var wanted = 1.92 if size.y<775 else 2.0
-	if b.boss and b.boss.hp>0:
+	if b.action=="meteor":
+		# Fit the marked impact area on screen while keeping the mage nearby.
+		dst = b.pos.lerp(b.aim,0.72)
+		wanted = minf(1.32,size.y/530.0)
+	elif b.boss and b.boss.hp>0:
 		# Include the guardian's head, health bar and the warning circles.
 		var delta:Vector2 = (b.boss.p-b.pos).limit_length(295)
 		dst = b.pos + delta*0.49 - Vector2(0,41)
