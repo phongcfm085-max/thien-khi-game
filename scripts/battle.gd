@@ -508,7 +508,12 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 	if action in ["run","dash"]:
 		var distance=pos.distance_to(foot_start)
 		if distance>0.08:
-			anim+=distance/58.0*8.0
+			# Keep the walk cycle tied to actual travel, but let a full run cycle
+			# take about two thirds of a second. Dash only advances a few frames.
+			if action=="dash":
+				anim+=distance/153.0*3.0
+			else:
+				anim+=distance/135.0*12.0
 			if action=="run" and trail<=0:
 				fx("dust",pos,0.30,3.2,Color("f0d296"),-face*16.0+Vector2(0,-7))
 				trail=0.19
