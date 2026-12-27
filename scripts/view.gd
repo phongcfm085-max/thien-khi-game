@@ -8,6 +8,8 @@ const HERO = preload("res://assets/mage.png")
 const NORTH = preload("res://assets/north.png")
 const BEAST = preload("res://assets/beasts.png")
 const MAGIC = preload("res://assets/magic.png")
+const METEOR_SIGIL = preload("res://assets/sliced/combat_magic_circle_and_damage_numbers/circle_1.png")
+const METEOR_IMPACT = preload("res://assets/sliced/combat_magic_circle_and_damage_numbers/impact_2.png")
 const FONT = preload("res://assets/Inter_700Bold.ttf")
 const TITLE = preload("res://assets/Lora_700Bold.ttf")
 const GOLD = Color("ffda88")
@@ -301,6 +303,10 @@ func objects():
 			telegraph(e.aim,e.radius,e.timer/e.windup,e.kind==2)
 	for zone in b.hazards:
 		telegraph(zone.p,zone.radius,zone.t/zone.life,true)
+		if zone.get("kind","")=="meteor":
+			var r=zone.radius*1.55
+			var q=clampf(zone.t/zone.life,0,1)
+			draw_texture_rect(METEOR_SIGIL,Rect2(zone.p-Vector2(r,r*0.65),Vector2(r*2,r*1.3)),false,Color(1,0.76,0.67,0.25+q*0.5))
 	ellipse(b.pos,15,5.4,Color(0.05,0.08,0.09,0.50))
 	if b.shield>0:
 		var ward_alpha=clampf(b.shield/95.0,0.35,1.0)*(0.60+0.10*sin(t*6))
@@ -476,6 +482,10 @@ func paint_game():
 	for f in b.effects:
 		if not f.name in ["scorch","ghost","dust","halo"]:
 			special(f)
+			if f.name=="blast" and f.tint==Color("ff9d36"):
+				var q=clampf(f.time/f.duration,0,1)
+				var r=f.size*(0.28+q*0.35)
+				draw_texture_rect(METEOR_IMPACT,Rect2(f.p-Vector2(r,r),Vector2(r*2,r*2)),false,Color(1,1,1,1-q))
 	screen_transform()
 	weather_layer()
 	world_ui()
