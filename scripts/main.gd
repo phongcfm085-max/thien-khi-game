@@ -93,7 +93,7 @@ func change(cmd:String):
 		"start": begin()
 		"pause": page="pause"
 		"continue": page="game"
-		"help","options","map":
+		"help","options","map","skills","stats":
 			back_to=page
 			page=cmd
 		"return": page=back_to
@@ -112,7 +112,7 @@ func escape():
 	match page:
 		"game": change("pause")
 		"pause": change("continue")
-		"map","help","options": change("return")
+		"map","help","options","skills","stats": change("return")
 		"won","lost": change("title")
 		"title":
 			if OS.has_feature("android"):
@@ -203,7 +203,7 @@ func _input(event):
 				change("start")
 			elif page=="pause":
 				change("continue")
-			elif page in ["options","help","map"]:
+			elif page in ["options","help","map","skills","stats"]:
 				change("return")
 		elif k==KEY_M and page in ["game","map"]:
 			change("map" if page=="game" else "return")
@@ -514,7 +514,28 @@ func modal():
 			icon(SLOTS[ids[i]][3],pos-Vector2(51,0),70)
 			text_at(labels[i],pos+Vector2(-4,-12),17,CREAM)
 			text_at(str(SLOTS[ids[i]][5]),pos+Vector2(-4,18),19,GOLD,0,TITLE)
-		button("return","Quay lại",c+Vector2(0,209),240,51,true)
+		button("stats","Chỉ số",c+Vector2(-128,209),220,51)
+		button("return","Quay lại",c+Vector2(128,209),220,51,true)
+		return
+	if page=="stats":
+		panel(c,Vector2(720,530))
+		text_at("Chỉ số Megumin",c-Vector2(0,217),36,GOLD,0,TITLE,3)
+		icon("portrait",c+Vector2(-230,-78),132)
+		var lines=[
+			["Sinh lực", "%d / %d" % [b.hp,Battle.MAX_HP]],
+			["Mana", "%d / 100" % int(b.mp)],
+			["Tốc độ", "135"],
+			["Đạn phép", "18 sát thương"],
+			["Hỏa cầu", "40–65 sát thương"],
+			["Thiên thạch", "318–388 sát thương"],
+			["Đã gây", str(b.damage_dealt)],
+			["Liên kích cao nhất", str(b.best_combo)]
+		]
+		for i in lines.size():
+			var y=-159+i*43
+			text_at(lines[i][0],c+Vector2(-132,y),18,CREAM,-1)
+			text_at(lines[i][1],c+Vector2(260,y),18,GOLD,1)
+		button("return","Quay lại",c+Vector2(0,212),240,51,true)
 		return
 	panel(c,Vector2(488,487))
 	var heading={"pause":"Tạm dừng","options":"Cài đặt","won":"Chiến thắng","lost":"Thất bại"}[page]
