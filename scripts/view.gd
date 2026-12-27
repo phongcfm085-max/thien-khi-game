@@ -5,6 +5,7 @@ const LAND = preload("res://assets/forest.png")
 const COVER = preload("res://assets/cover.png")
 const ATLAS = preload("res://assets/interface.png")
 const HERO = preload("res://assets/mage.png")
+const MOVE = preload("res://assets/hero_movement.png")
 const NORTH = preload("res://assets/north.png")
 const BEAST = preload("res://assets/beasts.png")
 const MAGIC = preload("res://assets/magic.png")
@@ -159,8 +160,8 @@ func hero_row(dir:Vector2) -> int:
 
 func paint_hero():
 	var d = hero_row(b.face)
-	# Idle poses are deliberately slow so the sprite settles instead of flickering.
-	var idle_cycle = [0,1,2,3,4,5,6,7,6,5,4,3,2,1]
+	# Avoid the two edge frames: the generated sheet has stray pixels there.
+	var idle_cycle = [1,2,3,4,5,6,5,4,3,2]
 	var i = idle_cycle[int(b.ticks*3.0)%idle_cycle.size()]
 	var j = d
 	var tex=HERO
@@ -177,26 +178,18 @@ func paint_hero():
 	match b.action:
 		"run","dash":
 			var f = int(b.anim)%8
+			tex=MOVE
+			cells=Vector2(128,144)
+			j=d
+			i=f
 			bounce=absf(sin(b.anim*TAU/8.0))*2.0
-			if d==0:
-				tex=BEAST
-				cells.y=120
-				j=0
-				i=f
-			elif d==2:
-				tex=NORTH
-				cells=Vector2(288,144)
-				var k=int(b.anim/2.0)%4
-				i=k%2
-				j=k/2
-				width=116
-			else:
-				j=4
-				i=f
-				flip=d==1
 			if b.action=="dash":
 				bounce+=3
 				color=Color(1.4,1.55,1.62,0.84)
+		"idle":
+			tex=MOVE
+			cells=Vector2(128,144)
+			j=d+4
 		"bolt","fire","arc":
 			j=d+(5 if b.action=="bolt" else 9)
 			i=mini(7,int(b.elapsed/(0.053 if b.action=="bolt" else 0.079)))
