@@ -5,7 +5,6 @@ const LAND = preload("res://assets/forest.png")
 const COVER = preload("res://assets/cover.png")
 const ATLAS = preload("res://assets/interface.png")
 const HERO = preload("res://assets/mage.png")
-const MOVE = preload("res://assets/hero_movement.png")
 const NORTH = preload("res://assets/north.png")
 const BEAST = preload("res://assets/beasts.png")
 const MAGIC = preload("res://assets/magic.png")
@@ -97,11 +96,7 @@ func pointer(p:Vector2,angle:float,col:Color):
 func camera_step(dt:float,snap=false):
 	var dst = b.pos+b.velocity*0.29
 	var wanted = 1.92 if size.y<775 else 2.0
-	if b.action=="meteor":
-		# Fit the marked impact area on screen while keeping the mage nearby.
-		dst = b.pos.lerp(b.aim,0.72)
-		wanted = minf(1.32,size.y/530.0)
-	elif b.boss and b.boss.hp>0:
+	if b.boss and b.boss.hp>0:
 		# Include the guardian's head, health bar and the warning circles.
 		var delta:Vector2 = (b.boss.p-b.pos).limit_length(295)
 		dst = b.pos + delta*0.49 - Vector2(0,41)
@@ -154,14 +149,8 @@ func ground():
 		draw_line(p,p+Vector2(4*sin(i+b.ticks*3),2),Color(0.91,0.81,0.27,0.58),1.8)
 	if storm>0:
 		draw_rect(Rect2(Vector2.ZERO,Forest.SIZE),Color(0.05,0.12,0.29,storm*0.34))
-	if b.action=="meteor" and not b.fired:
+	if b.action=="nova" and not b.fired:
 		draw_rect(Rect2(Vector2.ZERO,Forest.SIZE),Color(0.07,0.018,0.095,b.elapsed*0.31))
-		# The warning marks the actual damage radius and follows the selected target.
-		var progress=clampf(b.elapsed/1.33,0.0,1.0)
-		var radius=246.0
-		draw_circle(b.aim,radius,Color(0.72,0.035,0.035,0.13))
-		draw_arc(b.aim,radius,0,TAU,96,Color(1.0,0.16,0.12,0.88),3.0,true)
-		draw_arc(b.aim,radius-6,-PI/2,-PI/2+TAU*progress,96,Color(1.0,0.48,0.29,0.92),3.0,true)
 
 func hero_row(dir:Vector2) -> int:
 	if absf(dir.x)>absf(dir.y):
@@ -170,9 +159,7 @@ func hero_row(dir:Vector2) -> int:
 
 func paint_hero():
 	var d = hero_row(b.face)
-	# Avoid the two edge frames: the generated sheet has stray pixels there.
-	var idle_cycle = [1,2,3,4,5,6,5,4,3,2]
-	var i = idle_cycle[int(b.ticks*3.0)%idle_cycle.size()]
+	var i = int(b.ticks/0.14)%6
 	var j = d
 	var tex=HERO
 	var cells = Vector2(128,144)
@@ -181,24 +168,19 @@ func paint_hero():
 	var height=58.0
 	var width=52.0
 	var color=WHITE
-	var bounce = sin(b.ticks*2.2)*0.85
+	var bounce = sin(b.ticks*4)*0.7
 	var seq = [0,2,3,1][d]
-	if b.invincible>0 and b.action not in ["nova","meteor","dead"]:
+	if b.invincible>0 and b.action!="nova" and b.action!="dead":
 		color=Color(1.3,1.23,1.2,0.7+0.28*cos(b.ticks*42))
 	match b.action:
 		"run","dash":
 			var f = int(b.anim)%8
-			tex=MOVE
-			cells=Vector2(128,144)
-			j=d
-			i=f
-			bounce=absf(sin(b.anim*TAU/8.0))*2.0
-			# The new vertical rows are nearly static. Use the existing animated
-			# poses until proper forward and backward run frames are available.
+			bounce=absf(sin(b.anim*TAU/8.0))*1.55
 			if d==0:
 				tex=BEAST
-				cells=Vector2(128,120)
+				cells.y=120
 				j=0
+				i=f
 			elif d==2:
 				tex=NORTH
 				cells=Vector2(288,144)
@@ -206,19 +188,16 @@ func paint_hero():
 				i=k%2
 				j=k/2
 				width=116
+			else:
+				j=4
+				i=f
+				flip=d==1
 			if b.action=="dash":
 				bounce+=3
 				color=Color(1.4,1.55,1.62,0.84)
-		"idle":
-			tex=MOVE
-			cells=Vector2(128,144)
-			j=d+4
 		"bolt","fire","arc":
 			j=d+(5 if b.action=="bolt" else 9)
-			if b.action=="arc":
-				i=mini(2,int(b.elapsed*4)) if not b.fired else mini(6,3+int((b.elapsed-0.65)*16))
-			else:
-				i=mini(7,int(b.elapsed/(0.053 if b.action=="bolt" else 0.079)))
+			i=mini(7,int(b.elapsed/(0.053 if b.action=="bolt" else 0.079)))
 			if d==3 and i==7:
 				i=6
 		"nova":
@@ -226,11 +205,6 @@ func paint_hero():
 			i=mini(3,int(b.elapsed*6)) if not b.fired else mini(6,4+int((b.elapsed-1.33)*9))
 			bounce=clampf(b.elapsed*4,0,4)
 			color=Color(1.35,1.12,1.04)
-		"meteor":
-			# The staff casting frames give the meteor spell its own gesture.
-			j=d+5
-			i=mini(2,int(b.elapsed*2.5)) if not b.fired else mini(6,3+int((b.elapsed-1.33)*14))
-			bounce=sin(b.elapsed*4.0)*0.6
 		"hit":
 			j=13+seq
 			i=mini(3,int(b.elapsed/0.075))
@@ -249,12 +223,6 @@ func paint_hero():
 			if j==24 and i==5:
 				i=4
 			bounce=0
-	if b.ward_pose>0 and b.action in ["idle","run"]:
-		tex=HERO
-		cells=Vector2(128,144)
-		width=52
-		j=d+5
-		i=mini(2,int((0.30-b.ward_pose)*10))
 	p.y-=height*0.5+bounce-2
 	cut(tex,i,j,cells,p,Vector2(width,height),color,flip)
 
@@ -341,7 +309,7 @@ func objects():
 		for i in 6:
 			var angle=t*1.4+i*TAU/6
 			diamond(b.pos-Vector2(0,27)+Vector2.from_angle(angle)*43,3.0,Color(0.67,0.95,1.0,ward_alpha))
-	if b.action in ["nova","meteor"] and not b.fired:
+	if b.action=="nova" and not b.fired:
 		var ratio=minf(1,b.elapsed/1.33)
 		magic(10,mini(5,1+int(ratio*6)),b.aim,332,0.62+0.34*ratio,0.83)
 		magic(6,mini(4,1+int(ratio*5)),b.pos,122,1.0,0.53)
@@ -411,9 +379,19 @@ func special(f:Dictionary):
 				aura(p-Vector2(0,93),145*(1-q),fade(CREAM,1-q*3),3.6)
 		"ring":
 			magic(13,4+mini(3,int(q*4)),p,w*(0.49+q*0.64),1-q,0.62)
-		"dash_ring":
-			ellipse(p,w*(0.25+q*0.4),w*(0.08+q*0.11),fade(f.tint,0.28*(1-q)))
-			draw_arc(p,w*(0.2+q*0.35),0,TAU,32,fade(f.tint,0.65*(1-q)),1.4)
+		"firewave":
+			var direction:Vector2=f.v.normalized()
+			var side=direction.orthogonal()
+			var spread=10.0+q*33.0
+			var reach=19.0+q*72.0
+			var a=p-direction*reach-side*spread
+			var c=p-direction*reach+side*spread
+			var end=p+direction*(reach*0.52)
+			draw_line(a,end,fade(f.tint,1.0-q*0.72),maxf(2.0,w*(1.0-q)*0.095))
+			draw_line(end,c,fade(Color("fff0a5"),1.0-q),maxf(1.7,w*(1.0-q)*0.068))
+			for i in 5:
+				var arc_point=p+direction*reach*0.24+side*spread*(i/2.0-1.0)
+				aura(arc_point,maxf(3.0,w*(1.0-q)*0.11),fade(f.tint,0.72*(1.0-q)))
 		"ward":
 			aura(p,w*(0.9+q*0.45),fade(Color("71e9ff"),0.52*(1.0-q)))
 			draw_arc(p,w*(0.42+q*0.30),-PI/2+q*TAU,PI/2+q*TAU,32,fade(Color("d2fbff"),1.0-q*0.75),3.2*(1.0-q)+0.7)
@@ -424,28 +402,14 @@ func special(f:Dictionary):
 			draw_arc(p,(0.32+q*0.68)*w*0.5,0,TAU,48,fade(f.tint,1-q),2.6*(1-q)+0.4)
 
 func projectiles():
-	if b.action=="arc" and not b.fired:
-		var charge=clampf(b.elapsed/0.65,0.0,1.0)
-		var orb=b.pos+b.face*16-Vector2(0,29)
-		aura(orb,32+charge*54,Color(1.0,0.35,0.05,0.55))
-		magic(11,mini(5,int(charge*6)),orb,24+charge*42)
-	if b.action=="meteor" and not b.fired and b.elapsed>=0.75:
-		# All meteors converge just before the existing area damage resolves.
-		var fall=clampf((b.elapsed-0.75)/0.58,0.0,1.0)
-		var impact_offsets=[Vector2(-112,-42),Vector2(80,-76),Vector2(0,0),Vector2(-70,83),Vector2(124,55)]
-		for offset in impact_offsets:
-			var point:Vector2=b.aim+offset+Vector2(155,-310)*(1.0-fall)
-			draw_set_transform(origin+point*zoom,2.05,Vector2(zoom,zoom))
-			magic(0,5,Vector2.ZERO,90,1.0,0.9)
-		world_transform()
 	for bullet in b.shots:
 		var p=bullet.p-Vector2(0,16)
-		var w=92 if bullet.get("charged",false) else (61 if bullet.power else 34)
+		var w=61 if bullet.power else 34
 		aura(p,w*1.85,Color(1,0.33,0.05,0.39))
 		draw_set_transform(origin+p*zoom,bullet.v.angle(),Vector2(zoom,zoom))
 		magic(12,int(bullet.age*22)%3,-Vector2(w*0.24,0),w)
 		world_transform()
-	if b.action in ["nova","meteor"] and not b.fired:
+	if b.action=="nova" and not b.fired:
 		var p=b.pos-Vector2(0,64+b.elapsed*12)
 		aura(p,107,Color(1,0.54,0.12,0.78))
 		magic(11,mini(7,int(b.elapsed*7)),p,38+b.elapsed*37)
@@ -468,10 +432,10 @@ func world_ui():
 		var p=origin+zoom*n.p-Vector2(0,54*(1-pow(1-q,3)))
 		var s=(33 if n.big else 23)*(1+0.21*sin(minf(q*12,PI)))
 		text_at(n.text,p,int(s),fade(n.tint,minf(1,(1-q)*4)),0,FONT,6)
-	if b.action in ["fall","rise","nova","meteor"]:
+	if b.action in ["fall","rise","nova"]:
 		var p=origin+b.pos*zoom
-		var charging=b.action in ["nova","meteor"]
-		var label=("THIÊN THẠCH" if b.action=="meteor" else "EXPLOSION") if charging else "Kiệt sức"
+		var charging=b.action=="nova"
+		var label="EXPLOSION" if charging else "Kiệt sức"
 		var q=minf(1.0,b.elapsed/1.33) if charging else (b.elapsed+(1.4 if b.action=="rise" else 0.0))/2.03
 		var center=p+Vector2(0,35 if p.y<size.y-104 else -124)
 		text_at(label,center,18,GOLD if charging else BLUE,0,FONT,5)

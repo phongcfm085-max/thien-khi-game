@@ -1,8 +1,8 @@
 extends RefCounted
 ## Combat runs at a fixed 60 Hz, separately from the view and input layer.
 const Forest = preload("res://scripts/forest.gd")
-const COOLDOWN = {"bolt":0.34,"fire":2.35,"arc":1.65,"ward":7.0,"nova":11.0,"dash":0.85,"meteor":9.0}
-const COST = {"bolt":0,"fire":24,"arc":14,"ward":20,"nova":72,"dash":0,"meteor":50}
+const COOLDOWN = {"bolt":0.34,"fire":2.35,"arc":1.65,"ward":7.0,"nova":11.0,"dash":0.85}
+const COST = {"bolt":0,"fire":24,"arc":14,"ward":20,"nova":72,"dash":0}
 const MAX_HP = 150
 const REACH = 237.0
 const PALETTE = [Color("b9fb72"),Color("ffc689"),Color("8fedff")]
@@ -10,13 +10,11 @@ const RANKS = ["Slime rêu", "Dã thú", "Hộ vệ thạch anh"]
 var map = Forest.new()
 var pos = Forest.START
 var face = Vector2.RIGHT
-var manual_aim = Vector2.ZERO
 var velocity = Vector2.ZERO
 var dash_dir = Vector2.RIGHT
 var knock = Vector2.ZERO
 var shield = 0.0
 var shield_time = 0.0
-var ward_pose = 0.0
 var dash_dest = Vector2.ZERO
 var hp = MAX_HP
 var mp = 100.0
@@ -25,7 +23,7 @@ var elapsed = 0.0
 var anim = 0.0
 var invincible = 0.0
 var ticks = 0.0
-var cooldown = {"bolt":0.0,"fire":0.0,"arc":0.0,"ward":0.0,"nova":0.0,"dash":0.0,"meteor":0.0}
+var cooldown = {"bolt":0.0,"fire":0.0,"arc":0.0,"ward":0.0,"nova":0.0,"dash":0.0}
 var queue = ""
 var buffer = 0.0
 var target = {}
@@ -172,7 +170,7 @@ func start_move(key:String,move:Vector2):
 		return
 	if cooldown[key] > 0 or mp < COST[key]:
 		return
-	if action in ["fall","rise","nova","meteor","dash","dead"]:
+	if action in ["fall","rise","nova","dash","dead"]:
 		return
 	if not action in ["idle","run"] and key != "dash":
 		return
@@ -187,16 +185,13 @@ func start_move(key:String,move:Vector2):
 		sound("dash")
 		trail = 0.0
 	else:
-		target = nearest(REACH+20,false) if key in ["nova","meteor"] else nearest(REACH)
-		if not target and key not in ["nova","meteor"]:
+		target = nearest(REACH+20,false) if key=="nova" else nearest(REACH)
+		if not target and key!="nova":
 			target = nearest(REACH,false)
 		aim = target.p if target else pos+face*128.0
-		if key=="bolt" and not manual_aim.is_zero_approx():
-			target={}
-			face=manual_aim.normalized()
-		elif pos.distance_to(aim) > 0.5:
+		if pos.distance_to(aim) > 0.5:
 			face = pos.direction_to(aim)
-		if key in ["nova","meteor"]:
+		if key=="nova":
 			sound("charge")
 			wind = pos
 			invincible = 1.78
@@ -211,10 +206,7 @@ func start_move(key:String,move:Vector2):
 	enter(key)
 
 func shoot(power:bool):
-	if not power and not manual_aim.is_zero_approx():
-		target={}
-		face=manual_aim.normalized()
-	elif target and target.hp > 0:
+	if target and target.hp > 0:
 		aim = target.p
 		face = pos.direction_to(aim)
 		if face.is_zero_approx():
@@ -242,14 +234,7 @@ func tick_shots(dt:float):
 				break
 		if hit or b.remaining <= 0 or map.blocked(b.p,0.0):
 			var loc = b.p - Vector2(0,15)
-			if b.get("charged",false):
-				area(b.p,100,93)
-				fx("blast",loc,0.7,175)
-				fx("ring",b.p,0.45,200)
-				sparks(loc,18,Color("ffbf65"),110)
-				shake=maxf(shake,4.0)
-				sound("blast")
-			elif b.power:
+			if b.power:
 				area(b.p,76,61)
 				fx("blast",loc,0.53,121)
 				fx("ring",b.p,0.39,150)
@@ -438,7 +423,6 @@ func tick_enemy(e:Dictionary,dt:float):
 func tick_hero(dt:float,move:Vector2,holding:bool):
 	var foot_start=pos
 	elapsed += dt
-	ward_pose=maxf(0.0,ward_pose-dt)
 	invincible = maxf(0.0,invincible-dt)
 	for k in cooldown:
 		cooldown[k] = maxf(0,cooldown[k]-dt)
@@ -471,8 +455,6 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 				action = "idle"
 		"bolt","fire":
 			var power = action=="fire"
-			if not power and not manual_aim.is_zero_approx():
-				face=manual_aim.normalized()
 			desired *= 0.41 if not power else 0.23
 			if elapsed >= (0.32 if power else 0.195) and not fired:
 				shoot(power)
@@ -480,13 +462,9 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 				enter("idle")
 		"arc":
 			desired=Vector2.ZERO
-			if elapsed>=0.65 and not fired:
-				if target and target.hp>0:
-					face=pos.direction_to(target.p)
-				shots.append({"p":pos+face*9,"v":face*285.0,"power":true,"charged":true,"age":0.0,"remaining":REACH+32,"locked":target})
-				fired=true
-				sound("flare")
-			if elapsed>=0.90:
+			if elapsed>=0.24 and not fired:
+				arc()
+			if elapsed>=0.42:
 				enter("idle")
 		"nova":
 			desired = Vector2.ZERO
@@ -496,21 +474,6 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 				explode()
 			if elapsed >= 1.68:
 				enter("fall")
-		"meteor":
-			desired = Vector2.ZERO
-			if elapsed < 1.05 and target and target.hp>0:
-				aim = target.p
-			if elapsed >= 1.33 and not fired:
-				fired=true
-				area(aim,246,200)
-				fx("blast",aim-Vector2(0,30),0.8,270)
-				fx("ring",aim,0.65,360)
-				fx("scorch",aim,4.0,260)
-				sparks(aim,40,Color("ffb530"),200)
-				shake=maxf(shake,7.0)
-				sound("boom")
-			if elapsed>=1.55:
-				enter("idle")
 		"dash":
 			desired = Vector2.ZERO
 			var remaining=pos.distance_to(dash_dest)
@@ -545,12 +508,7 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 	if action in ["run","dash"]:
 		var distance=pos.distance_to(foot_start)
 		if distance>0.08:
-			# Keep the walk cycle tied to actual travel, but let a full run cycle
-			# take about two thirds of a second. Dash only advances a few frames.
-			if action=="dash":
-				anim+=distance/153.0*3.0
-			else:
-				anim+=distance/135.0*12.0
+			anim+=distance/58.0*8.0
 			if action=="run" and trail<=0:
 				fx("dust",pos,0.30,3.2,Color("f0d296"),-face*16.0+Vector2(0,-7))
 				trail=0.19
@@ -643,13 +601,13 @@ func tick(dt:float,move:Vector2,holding:bool):
 				break
 
 func cast_world(key:String,point:Vector2) -> bool:
-	if key not in ["nova","meteor"]:
+	if key != "nova":
 		press(key)
 		return true
-	if state!="playing" or hp<=0 or action not in ["idle","run"]:
+	if state!="playing" or hp<=0:
 		return false
-	if cooldown[key]>0 or mp<COST[key]:
-		toast("Cần %d MP hoặc chờ hồi chiêu" % COST[key],0.95)
+	if cooldown.nova>0 or mp<COST.nova:
+		toast("Vụ nổ cần %d MP" % COST.nova,0.95)
 		return false
 	if pos.distance_to(point)>REACH+360:
 		point=pos+pos.direction_to(point)*(REACH+360)
@@ -658,16 +616,16 @@ func cast_world(key:String,point:Vector2) -> bool:
 	target={}
 	aim=point
 	face=pos.direction_to(point)
-	mp-=COST[key]
-	cooldown[key]=COOLDOWN[key]
+	mp-=COST.nova
+	cooldown.nova=COOLDOWN.nova
 	queue=""
 	invincible=1.78
-	enter(key)
+	enter("nova")
 	sound("charge")
 	return true
 
 func move_dash_to(point:Vector2) -> bool:
-	if state!="playing" or hp<=0 or cooldown.dash>0 or action in ["nova","meteor","fall","rise","dead"]:
+	if state!="playing" or hp<=0 or cooldown.dash>0 or action in ["nova","fall","rise","dead"]:
 		return false
 	var delta=point-pos
 	if delta.length()<10:
@@ -689,6 +647,31 @@ func move_dash_to(point:Vector2) -> bool:
 	enter("dash")
 	return true
 
+func arc():
+	fired=true
+	sound("flare")
+	var center=pos+face*165.0
+	var count=0
+	for e in enemies:
+		if e.hp<=0:
+			continue
+		var delta=e.p-pos
+		var forward=delta.dot(face)
+		var lateral=absf(delta.cross(face))
+		if forward>0 and forward<320 and lateral<54+forward*0.37 and map.clear_way(pos,e.p,0):
+			hurt_enemy(e,93,false)
+			e.knock=face*164.0 if e.kind<2 else Vector2.ZERO
+			count+=1
+			fx("impact",e.p-Vector2(0,20),0.32,74,Color("ffbd53"))
+	for i in range(6,0,-1):
+		var point=pos+face*(42+i*41)
+		fx("firewave",point,0.33+i*0.018,46+i*12,Color("ffc25c"),face.rotated((i-3)*0.11))
+	fx("ring",center,0.35,191,Color("ff9a42"))
+	sparks(center,19,Color("ffca72"),133.0)
+	shake=maxf(shake,2.1)
+	if count>0:
+		number(center-Vector2(0,72),"XÉ GIÓ",Color("fff0b1"),true)
+
 func raise_ward():
 	if cooldown.ward>0 or mp<COST.ward:
 		if mp<COST.ward:
@@ -698,7 +681,6 @@ func raise_ward():
 	cooldown.ward=COOLDOWN.ward
 	shield=95.0
 	shield_time=4.8
-	ward_pose=0.30
 	invincible=maxf(invincible,0.12)
 	fx("ward",pos,0.66,120,Color("72dff8"))
 	fx("ring",pos,0.82,104,Color("9fefff"))
