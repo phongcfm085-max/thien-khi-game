@@ -48,6 +48,30 @@ const STONES = Rect2(1083,448,109,29)
 const STEP = 14
 var coast = PackedVector2Array(SHORE)
 var grid = AStarGrid2D.new()
+var broken_rocks = {}
+
+func shatter(p:Vector2,radius:float):
+	for i in ROCKS.size():
+		var rock=ROCKS[i]
+		if p.distance_to(Vector2(rock[0],rock[1]))<radius:
+			broken_rocks[i]=90.0
+	refresh_grid()
+
+func regrow(dt:float):
+	var changed=false
+	for i in broken_rocks.keys():
+		broken_rocks[i]-=dt
+		if broken_rocks[i]<=0:
+			broken_rocks.erase(i)
+			changed=true
+	if changed:
+		refresh_grid()
+
+func refresh_grid():
+	for x in range(96):
+		for y in range(54):
+			var c=Vector2i(x,y)
+			grid.set_point_solid(c,blocked(grid.get_point_position(c),10.0))
 
 func _init():
 	grid.region = Rect2i(0,0,96,54)
@@ -55,11 +79,7 @@ func _init():
 	grid.offset = Vector2(7,7)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
-	for x in range(96):
-		for y in range(54):
-			var c = Vector2i(x,y)
-			if blocked(grid.get_point_position(c), 10.0):
-				grid.set_point_solid(c)
+	refresh_grid()
 
 func water(p:Vector2) -> bool:
 	return p.x > 1015 and Geometry2D.is_point_in_polygon(p,coast) and not STONES.has_point(p)
@@ -70,7 +90,10 @@ func blocked(p: Vector2, radius:float = 8.0) -> bool:
 	for r in WALLS:
 		if r.grow(radius).has_point(p):
 			return true
-	for c in ROCKS:
+	for i in ROCKS.size():
+		if broken_rocks.has(i):
+			continue
+		var c=ROCKS[i]
 		if absf(p.x-c[0]) > c[2]+radius or absf(p.y-c[1]) > c[3]+radius:
 			continue
 		var v = (p-Vector2(c[0],c[1])) / Vector2(c[2]+radius,c[3]+radius)

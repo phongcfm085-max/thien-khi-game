@@ -279,6 +279,12 @@ func area(p:Vector2,radius:float,power:int):
 
 func explode():
 	fired = true
+	map.shatter(aim,246.0+nova_power*70.0)
+	for rock_id in map.broken_rocks:
+		var rock=Forest.ROCKS[rock_id]
+		var point=Vector2(rock[0],rock[1])
+		fx("dust",point,0.85,24,Color("b7a68d"),point-aim)
+		sparks(point,5,Color("a68d70"),95.0)
 	sound("boom")
 	flash = 0.92
 	shake = 13.5 + nova_power*5.0
@@ -566,6 +572,7 @@ func tick_pickups(dt:float):
 			sound("win")
 
 func tick(dt:float,move:Vector2,holding:bool):
+	map.regrow(dt)
 	if state!="playing":
 		return
 	freeze -= dt
