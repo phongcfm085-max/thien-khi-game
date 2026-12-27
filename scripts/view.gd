@@ -419,6 +419,15 @@ func special(f:Dictionary):
 			draw_arc(p,(0.32+q*0.68)*w*0.5,0,TAU,48,fade(f.tint,1-q),2.6*(1-q)+0.4)
 
 func projectiles():
+	if b.action=="nova" and not b.fired and b.elapsed>=0.75:
+		# All meteors converge just before the existing area damage resolves.
+		var fall=clampf((b.elapsed-0.75)/0.58,0.0,1.0)
+		var impact_offsets=[Vector2(-112,-42),Vector2(80,-76),Vector2(0,0),Vector2(-70,83),Vector2(124,55)]
+		for offset in impact_offsets:
+			var point:Vector2=b.aim+offset+Vector2(155,-310)*(1.0-fall)
+			draw_set_transform(origin+point*zoom,2.05,Vector2(zoom,zoom))
+			magic(0,5,Vector2.ZERO,90,1.0,0.9)
+		world_transform()
 	for bullet in b.shots:
 		var p=bullet.p-Vector2(0,16)
 		var w=61 if bullet.power else 34
