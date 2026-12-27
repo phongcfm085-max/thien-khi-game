@@ -97,11 +97,7 @@ func pointer(p:Vector2,angle:float,col:Color):
 func camera_step(dt:float,snap=false):
 	var dst = b.pos+b.velocity*0.29
 	var wanted = 1.92 if size.y<775 else 2.0
-	if b.action=="meteor":
-		# Fit the marked impact area on screen while keeping the mage nearby.
-		dst = b.pos.lerp(b.aim,0.72)
-		wanted = minf(1.32,size.y/530.0)
-	elif b.boss and b.boss.hp>0:
+	if b.boss and b.boss.hp>0:
 		# Include the guardian's head, health bar and the warning circles.
 		var delta:Vector2 = (b.boss.p-b.pos).limit_length(295)
 		dst = b.pos + delta*0.49 - Vector2(0,41)
@@ -183,7 +179,7 @@ func paint_hero():
 	var color=WHITE
 	var bounce = sin(b.ticks*2.2)*0.85
 	var seq = [0,2,3,1][d]
-	if b.invincible>0 and b.action not in ["nova","meteor","dead"]:
+	if b.invincible>0 and b.action!="nova" and b.action!="dead":
 		color=Color(1.3,1.23,1.2,0.7+0.28*cos(b.ticks*42))
 	match b.action:
 		"run","dash":
@@ -218,16 +214,11 @@ func paint_hero():
 			i=mini(7,int(b.elapsed/(0.053 if b.action=="bolt" else 0.079)))
 			if d==3 and i==7:
 				i=6
-		"nova":
+		"nova","meteor":
 			j=d+9
 			i=mini(3,int(b.elapsed*6)) if not b.fired else mini(6,4+int((b.elapsed-1.33)*9))
 			bounce=clampf(b.elapsed*4,0,4)
 			color=Color(1.35,1.12,1.04)
-		"meteor":
-			# The staff casting frames give the meteor spell its own gesture.
-			j=d+5
-			i=mini(2,int(b.elapsed*2.5)) if not b.fired else mini(6,3+int((b.elapsed-1.33)*14))
-			bounce=sin(b.elapsed*4.0)*0.6
 		"hit":
 			j=13+seq
 			i=mini(3,int(b.elapsed/0.075))
