@@ -167,11 +167,9 @@ func pointer_down(id:int,p:Vector2):
 func drag(id:int,p:Vector2):
 	if id==aim_pointer:
 		if p.distance_to(aim_start)>12.0:
-			var world=(p-origin)/zoom
 			var limit=Battle.REACH+360.0 if aim_skill=="nova" else 153.0
-			if b.pos.distance_to(world)>limit:
-				world=b.pos+b.pos.direction_to(world)*limit
-			aim_world=world.clamp(Vector2(68,79),Vector2(1276,685))
+			var direction=(p-aim_start).limit_length(90.0)/90.0
+			aim_world=(b.pos+direction*limit).clamp(Vector2(68,79),Vector2(1276,685))
 	elif id==stick_id:
 		var d=(p-stick_start)/56.0
 		analog=d.limit_length(1.0) if d.length()>0.105 else Vector2.ZERO

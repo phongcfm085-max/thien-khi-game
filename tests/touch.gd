@@ -66,7 +66,7 @@ func run():
 	finger(2,node.skill_center("nova"),true)
 	var aim_drag=InputEventScreenDrag.new()
 	aim_drag.index=2
-	aim_drag.position=node.origin+aim_point*node.zoom
+	aim_drag.position=node.skill_center("nova")+(aim_point-node.b.pos)*90.0/(node.Battle.REACH+360.0)
 	node._input(aim_drag)
 	finger(2,aim_drag.position,false)
 	check(node.b.action=="nova" and node.b.aim.distance_to(aim_point)<1.0,"Drag ultimate to chosen map location")
@@ -95,7 +95,7 @@ func run():
 	finger(3,node.skill_center("dash"),true)
 	var dash_drag=InputEventScreenDrag.new()
 	dash_drag.index=3
-	dash_drag.position=node.origin+dash_point*node.zoom
+	dash_drag.position=node.skill_center("dash")+(dash_point-node.b.pos)*90.0/153.0
 	node._input(dash_drag)
 	finger(3,dash_drag.position,false)
 	check(node.b.action=="dash" and node.b.dash_dest.distance_to(dash_point)<1.0,"Drag dash to chosen map location")

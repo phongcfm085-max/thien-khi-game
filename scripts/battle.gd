@@ -500,10 +500,8 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 			desired *= 0.1
 			if elapsed>=0.30:
 				enter("idle")
-	if desired.is_zero_approx():
-		velocity = Vector2.ZERO
-	else:
-		velocity = velocity.move_toward(desired,1750*dt)
+	velocity = velocity.move_toward(desired, (720.0 if desired.is_zero_approx() else 1050.0)*dt)
+	if velocity.length_squared()>0.01:
 		pos = map.slide(pos,velocity*dt)
 	if action in ["run","dash"]:
 		var distance=pos.distance_to(foot_start)

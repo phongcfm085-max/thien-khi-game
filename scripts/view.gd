@@ -462,6 +462,12 @@ func weather_layer():
 func paint_game():
 	world_transform()
 	ground()
+	if b.action=="bolt" and not b.fired:
+		var end=b.pos+b.face*Battle.REACH
+		var side=b.face.orthogonal()*18.0
+		draw_colored_polygon(PackedVector2Array([b.pos+side,end+side,end-side,b.pos-side]),Color(1,0.12,0.09,0.19))
+		draw_line(b.pos+side,end+side,Color(1,0.19,0.13,0.68),1.5)
+		draw_line(b.pos-side,end-side,Color(1,0.19,0.13,0.68),1.5)
 	for f in b.effects:
 		if f.name in ["scorch","ghost","dust","halo"]:
 			special(f)

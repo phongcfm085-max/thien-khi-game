@@ -1,0 +1,57 @@
+[
+  {
+    "path": "assets/imported/combat_magic_circle_and_damage_numbers.png",
+    "source_filename": "197923.png",
+    "size": [
+      2688,
+      1512
+    ],
+    "mode": "RGBA",
+    "description": "VFX combat, vòng phép và số sát thương",
+    "status": "original sheet, not sliced"
+  },
+  {
+    "path": "assets/imported/megumin_expression_portraits.png",
+    "source_filename": "197924.png",
+    "size": [
+      2048,
+      2048
+    ],
+    "mode": "RGBA",
+    "description": "4 chân dung biểu cảm Megumin",
+    "status": "original sheet, not sliced"
+  },
+  {
+    "path": "assets/imported/magic_portal_and_world_props.png",
+    "source_filename": "197925.png",
+    "size": [
+      2688,
+      1512
+    ],
+    "mode": "RGBA",
+    "description": "Cổng dịch chuyển, bia đá, biển chỉ đường",
+    "status": "original sheet, not sliced"
+  },
+  {
+    "path": "assets/imported/inventory_chests_items_cat_and_results.png",
+    "source_filename": "197926.png",
+    "size": [
+      2688,
+      1512
+    ],
+    "mode": "RGBA",
+    "description": "Vật phẩm, rương, mèo, bảng kết quả",
+    "status": "original sheet, not sliced"
+  },
+  {
+    "path": "assets/imported/fantasy_rpg_ui_hud_and_skill_icons.png",
+    "source_filename": "197922.png",
+    "size": [
+      2688,
+      1512
+    ],
+    "mode": "RGBA",
+    "description": "Khung UI, thanh chỉ số, icon kỹ năng",
+    "status": "original sheet, not sliced"
+  }
+]
