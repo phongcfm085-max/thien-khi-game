@@ -183,6 +183,19 @@ func paint_hero():
 			j=d
 			i=f
 			bounce=absf(sin(b.anim*TAU/8.0))*2.0
+			# The new vertical rows are nearly static. Use the existing animated
+			# poses until proper forward and backward run frames are available.
+			if d==0:
+				tex=BEAST
+				cells=Vector2(128,120)
+				j=0
+			elif d==2:
+				tex=NORTH
+				cells=Vector2(288,144)
+				var k=int(b.anim/2.0)%4
+				i=k%2
+				j=k/2
+				width=116
 			if b.action=="dash":
 				bounce+=3
 				color=Color(1.4,1.55,1.62,0.84)
