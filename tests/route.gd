@@ -27,9 +27,7 @@ func controls(b,n):
 			dir=target.p.direction_to(b.pos)
 		if can:
 			attack=true
-			if b.action in ["idle","run"] and b.mp>=14 and b.cooldown.arc<=0 and b.killed>1 and target.kind<2:
-				key="arc"
-			elif b.action in ["idle","run"] and b.mp>=72 and b.cooldown.nova<=0 and (b.killed in [0,3] or b.killed>=5):
+			if b.action in ["idle","run"] and b.mp>=72 and b.cooldown.nova<=0 and (b.killed in [0,3] or b.killed>=5):
 				key="nova"
 			elif b.action in ["idle","run"] and b.mp>=24 and b.cooldown.fire<=0 and b.killed>0:
 				key="fire"

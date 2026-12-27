@@ -1,6 +1,6 @@
 # Hồng Liên · Rừng Cổ Ngữ
 
-Bản chơi thử 0.1.0 của game hành động 2D, làm bằng Godot 4.8 và GDScript. Game có một màn rừng, giao diện tiếng Việt, điều khiển cảm ứng ngang và bàn phím. Game chạy ngoại tuyến.
+Bản chơi thử 0.1.1 của game hành động 2D, làm bằng Godot 4.8 và GDScript. Game có một màn rừng, giao diện tiếng Việt, điều khiển cảm ứng ngang và bàn phím. Game chạy ngoại tuyến.
 
 ## Chơi thử
 
@@ -12,12 +12,13 @@ Chạm ô nhiệm vụ ở góc trên bên phải để mở bản đồ. Nhân 
 | --- | --- | --- |
 | Kéo bên trái | WASD hoặc phím mũi tên | Đi chậm hoặc chạy theo hướng kéo |
 | Giữ nút gậy phép | J | Tự bắn liên tục mục tiêu gần nhất. Tốn 4 mana và hồi 4 mana khi trúng |
-| Xé gió | I | Quét hình quạt phía trước, tốn 14 mana |
+| Skill 1 · Bắn dải | F | Kéo để ngắm và giữ để bắn liên tục. Dải đỏ báo vùng trúng đòn, tốn 8 mana mỗi loạt |
 | Quả cầu lửa | K | Tốn 24 mana. Đánh lan quanh điểm chạm |
 | Khiên ma pháp | Q | Hấp thụ tối đa 95 sát thương trong 4,8 giây, tốn 20 mana |
 | Chiếc ủng | Space | Chạm để lướt theo hướng đang nhìn; kéo nút tới điểm muốn lướt trên điện thoại |
-| Mưa thiên thạch | L | Kéo để ngắm, giữ tối đa 3 giây để tăng vùng nổ, rồi thả. Tốn 72 mana |
-| Cầu tích lực | U | Kéo để ngắm, giữ tối đa 3 giây để tăng kích thước và sát thương. Tốn 24 mana |
+| Mưa thiên thạch | I | Kéo để ngắm, giữ tối đa 3 giây để mở rộng vùng rơi, rồi thả để gọi ba đợt thiên thạch. Tốn 40 mana |
+| Explosion | L | Kéo để ngắm, giữ tối đa 3 giây để tăng bán kính và sát thương, rồi thả để tạo một vụ nổ với sóng xung kích. Tốn 72 mana |
+| Cầu lửa tích lực | U | Kéo để ngắm, giữ tối đa 3 giây để tăng kích thước và sát thương. Tốn 24 mana |
 | Bàn tay | E | Mở rương hoặc hồi phục ở đền |
 | Ô nhiệm vụ | M | Xem bản đồ hoặc trở về |
 | Nút tạm dừng | P hoặc Esc | Tạm dừng, chỉnh âm thanh, rung màn hình hoặc mưa giông |
@@ -26,7 +27,7 @@ Vòng đỏ cho biết vùng sắp trúng đòn. Đợi khi viền vàng gần k
 
 Trong **Tạm dừng → Kỹ năng**, chạm hai ô để đổi chỗ các nút cảm ứng. Phím bàn phím giữ theo từng phép. Bình nhặt khi HP hoặc MP đã đầy được cất vào **Túi đồ** để dùng sau.
 
-Sóng xung kích dọn một số cụm cây, bụi và đá đã được tách khỏi nền. Cảnh vật bắt đầu mọc lại sau khoảng 74 giây và phục hồi sau 90 giây.
+Sóng xung kích của Explosion dọn một số cụm cây, bụi và đá đã được tách khỏi nền. Cảnh vật bắt đầu mọc lại sau khoảng 74 giây và phục hồi sau 90 giây.
 
 Cài đặt, cách xếp nút và kỷ lục được lưu cục bộ trong user://records.cfg. Trở về màn hình chính sẽ kết thúc lượt hiện tại.
 

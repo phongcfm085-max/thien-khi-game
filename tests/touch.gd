@@ -146,8 +146,42 @@ func run():
 		node._physics_process(1.0/60)
 	check(node.b.shots.is_empty() and node.aim_charge>0.95,"Hold orb without firing early")
 	finger(4,node.skill_center("orb"),false)
+	for i in 8:
+		node._physics_process(1.0/60)
 	check(node.b.shots.size()==1 and node.b.shots[0].orb and node.b.cooldown.fire==0.0,
 		"Release charged orb without using Fireball cooldown")
+	node.change("start")
+	node.b.enemies.clear()
+	var walk_start=node.b.pos
+	var stick=node.stick_home()
+	finger(5,stick,true)
+	drag.index=5
+	drag.position=stick+Vector2(52,0)
+	node._input(drag)
+	var barrage=node.skill_center("barrage")
+	finger(6,barrage,true)
+	aim_drag.index=6
+	aim_drag.position=barrage+Vector2(0,-90)
+	node._input(aim_drag)
+	for i in 45:
+		node._physics_process(1.0/60)
+	check(node.b.pos.x>walk_start.x+64 and node.b.cast_direction.dot(Vector2.UP)>0.99 and node.b.move_row==1,
+		"Second finger aims the red lane upward while the first keeps running right")
+	check(node.b.cooldown.barrage>0 and node.b.cooldown.bolt==0 and node.b.mp<92.0,
+		"Held Skill 1 repeats and leaves the basic attack separate")
+	finger(6,aim_drag.position,false)
+	finger(5,drag.position,false)
+	for i in 24:
+		node._physics_process(1.0/60)
+	var meteor=node.skill_center("meteor")
+	finger(7,meteor,true)
+	aim_drag.index=7
+	aim_drag.position=meteor+Vector2(-40,-30)
+	node._input(aim_drag)
+	var landing=node.aim_world
+	finger(7,aim_drag.position,false)
+	check(node.b.action=="meteor" and node.b.aim.distance_to(landing)<1.0 and node.b.cooldown.nova==0,
+		"Meteor has its own draggable slot and keeps Explosion ready")
 	print(assertions," touch checks, ",errors," failures")
 	node.queue_free()
 	await process_frame

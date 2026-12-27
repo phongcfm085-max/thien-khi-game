@@ -85,14 +85,33 @@ func _init():
 	run_frames(b,110)
 	expect(b.damage_dealt>=160 and b.effects.any(func(f): return f.name=="scorch"),"Wide ultimate damages a group and makes a large impact")
 	b=Battle.new(8)
-	b.pos=Vector2(500,550)
-	b.face=Vector2.RIGHT
 	b.enemies.clear()
-	var arc_one=b.spawn(0,Vector2(610,535))
-	var arc_two=b.spawn(0,Vector2(670,560))
-	b.press("arc")
-	run_frames(b,32)
-	expect(arc_one.hp<54 and arc_two.hp<54,"Arc skill hits multiple enemies in front")
+	var start = b.pos
+	run_frames(b,14,Vector2.RIGHT)
+	var turn = b.pos
+	run_frames(b,1,Vector2.LEFT)
+	expect(b.pos.x<turn.x and b.move_row==3,"Reverse immediately without sliding the old way")
+	run_frames(b,5)
+	expect(b.velocity.is_zero_approx(),"Release the stick and stop within five ticks")
+	b.pos=start
+	run_frames(b,5,Vector2.RIGHT,true)
+	var stride = b.anim
+	run_frames(b,19,Vector2.RIGHT,true)
+	expect(b.pos.x>start.x+43 and b.anim>stride and b.move_row==1,"Basic attack preserves running speed and foot cycle")
+	b=Battle.new(9)
+	b.enemies.clear()
+	var in_lane=b.spawn(1,b.pos+Vector2(105,0))
+	var outside=b.spawn(1,b.pos+Vector2(105,-46))
+	b.barrage_direction=Vector2.RIGHT
+	b.press("barrage")
+	run_frames(b,9)
+	expect(in_lane.hp==126 and b.action=="barrage" and not b.fired,"Red lane winds up before dealing damage")
+	run_frames(b,3)
+	expect(in_lane.hp==96 and outside.hp==126 and b.shots.is_empty(),"Skill 1 damages only enemies inside the lane and fires separately from basic shots")
+	b.enemies.clear()
+	for i in 36:
+		b.tick(DT,Vector2.ZERO,false,true)
+	expect(b.effects.any(func(f): return f.name=="barrage") and b.cooldown.bolt==0 and b.mp<94,"Holding Skill 1 consumes mana for repeated volleys")
 	b=Battle.new(11)
 	b.pos=Vector2(340,550)
 	var dash_goal=Vector2(479,550)
@@ -112,13 +131,24 @@ func _init():
 		b.tick(DT,Vector2.ZERO,true)
 		b.sounds.clear()
 	expect(b.damage_dealt>=54 and b.cooldown.bolt>0,"Holding basic spell repeatedly fires on cooldown")
+	var contacts = []
+	for charge in [0.0,3.0]:
+		b=Battle.new(15)
+		b.enemies.clear()
+		var edge_target = b.spawn(1,b.pos+Vector2(109,-40))
+		b.cast_world("orb",b.pos+Vector2.RIGHT*200.0,charge)
+		b.shoot("orb")
+		for i in 32:
+			b.tick_shots(DT)
+		contacts.append(edge_target.hp)
+	expect(contacts==[126,61],"Fully charged orb catches an enemy beyond the small orb's contact radius")
 	b=Battle.new(19)
 	b.enemies.clear()
 	var ground=Vector2(115,402)
 	expect(b.map.blocked(ground,0.0),"Rock blocks the trail before impact")
 	b.aim=ground
 	b.explode()
-	expect(not b.map.blocked(ground,0.0) and not b.map.broken_patches.is_empty(),
+	expect(b.meteors.is_empty() and not b.map.blocked(ground,0.0) and not b.map.broken_patches.is_empty(),
 		"Shockwave clears the destructible rock")
 	b.map.regrow(90.0,PackedVector2Array([ground]))
 	expect(not b.map.blocked(ground,0.0),"Rock does not trap a character during regrowth")
@@ -126,11 +156,18 @@ func _init():
 	expect(b.map.blocked(ground,0.0),"Rock collision returns after regrowth")
 	var meteor_target=b.spawn(1,ground)
 	b.pos=ground
+	expect(b.cast_world("meteor",ground,3.0) and b.mp==60.0 and b.cooldown.nova==0,
+		"Meteor uses its own mana cost and cooldown")
+	b.summon_meteors()
+	expect(meteor_target.hp==126 and b.meteors.size()==7 and b.map.blocked(ground,0.0),
+		"Meteor places seven warnings without an initial blast or terrain damage")
 	b.tick_meteors(0.67)
-	expect(meteor_target.hp==126 and b.meteors.size()==5,"Meteor warning has no impact damage")
+	expect(meteor_target.hp==126 and b.meteors.size()==7,"Meteor warning has no impact damage")
 	b.tick_meteors(0.02)
-	expect(meteor_target.hp==56 and b.hp==150 and b.meteors.size()==4,
+	expect(meteor_target.hp==56 and b.hp==150 and b.meteors.size()==6,
 		"First meteor lands and only damages enemies")
+	b.tick_meteors(1.5)
+	expect(b.meteors.is_empty() and b.map.broken_patches.is_empty(),"All waves land without shattering terrain")
 	b.drops.append({"p":b.pos,"name":"red","time":1.0})
 	b.tick_pickups(DT)
 	expect(b.stored_hp==1 and b.hp==150,"A potion is stored when HP is full")

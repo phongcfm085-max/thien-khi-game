@@ -9,7 +9,6 @@ const NORTH = preload("res://assets/north.png")
 const BEAST = preload("res://assets/beasts.png")
 const MAGIC = preload("res://assets/magic.png")
 const METEOR_SIGIL = preload("res://assets/sliced/combat_magic_circle_and_damage_numbers/circle_1.png")
-const ORB_ART = preload("res://references/blue_magic.png")
 const METEOR_ART = preload("res://references/meteor_shower.png")
 const PORTAL_FRAMES = [
 	preload("res://assets/sliced/magic_portal_and_world_props/portal_3.png"),
@@ -103,16 +102,12 @@ func pointer(p:Vector2,angle:float,col:Color):
 	draw_polyline(pts,Color("452620"),2.0,true)
 
 func camera_step(dt:float,snap=false):
-	var dst = b.pos+b.velocity*0.29
+	var dst = b.pos+b.velocity*0.15
 	var wanted = 1.92 if size.y<775 else 2.0
 	if b.boss and b.boss.hp>0:
 		# Include the guardian's head, health bar and the warning circles.
-		var delta:Vector2 = (b.boss.p-b.pos).limit_length(295)
-		dst = b.pos + delta*0.49 - Vector2(0,41)
-		wanted = clampf(size.y/(absf(delta.y)+252.0),1.30,1.72)
-	elif b.action=="nova":
-		dst = b.pos.lerp(b.aim,0.43)-Vector2(0,25)
-		wanted = 1.72
+		var delta:Vector2 = (b.boss.p-b.pos).limit_length(185)
+		dst = b.pos + delta*0.36 - Vector2(0,25)
 	zoom = wanted if snap else lerpf(zoom,wanted,1.0-exp(-dt*6.3))
 	zoom = maxf(zoom,maxf(size.x/1344.0,size.y/756.0))
 	var half = size*0.5/zoom
@@ -172,13 +167,32 @@ func ground():
 	if b.action=="nova" and not b.fired:
 		draw_rect(Rect2(Vector2.ZERO,Forest.SIZE),Color(0.07,0.018,0.095,b.elapsed*0.31))
 
-func hero_row(dir:Vector2) -> int:
-	if absf(dir.x)>absf(dir.y):
-		return 1 if dir.x>0 else 3
-	return 0 if dir.y>=0 else 2
+func spell_color(id:String) -> Color:
+	match id:
+		"nova": return Color("ffc56b")
+		"meteor": return Color("ffa2b2")
+		"barrage": return Color("ff5b59")
+		"orb": return Color("ff9a57")
+		_: return Color("8eeaff")
 
 func paint_hero():
-	var d = hero_row(b.face)
+	var pose: String = b.action
+	var d: int = b.move_row
+	var release_at = 0.0
+	match pose:
+		"bolt": release_at=Battle.BOLT_RELEASE
+		"barrage": release_at=Battle.BARRAGE_RELEASE
+		"orb": release_at=Battle.ORB_RELEASE
+		"fire": release_at=Battle.FIRE_RELEASE
+		"meteor": release_at=Battle.METEOR_RELEASE
+	if release_at>0.0:
+		var stride = b.foot_speed>14.0
+		if stride and (b.cast_direction.dot(b.face)<0.65 or absf(b.elapsed-release_at)>0.058):
+			pose="run"
+		else:
+			d=b.facing_row(b.cast_direction)
+	elif pose=="nova":
+		d=b.facing_row(b.cast_direction)
 	var i = int(b.ticks/0.14)%6
 	var j = d
 	var tex=HERO
@@ -188,14 +202,13 @@ func paint_hero():
 	var height=58.0
 	var width=52.0
 	var color=WHITE
-	var bounce = sin(b.ticks*4)*0.7
+	var bounce = 0.0
 	var seq = [0,2,3,1][d]
 	if b.invincible>0 and b.action!="nova" and b.action!="dead":
 		color=Color(1.3,1.23,1.2,0.7+0.28*cos(b.ticks*42))
-	match b.action:
+	match pose:
 		"run","dash":
 			var f = int(b.anim)%8
-			bounce=absf(sin(b.anim*TAU/8.0))*1.55
 			if d==0:
 				tex=BEAST
 				cells.y=120
@@ -207,23 +220,20 @@ func paint_hero():
 				var k=int(b.anim/2.0)%4
 				i=k%2
 				j=k/2
-				width=116
+				width=117.0
 			else:
 				j=4
 				i=f
 				flip=d==1
-			if b.action=="dash":
-				bounce+=3
+			if pose=="dash":
+				bounce=3
 				color=Color(1.4,1.55,1.62,0.84)
-		"bolt","fire","arc":
-			j=d+(5 if b.action=="bolt" else 9)
-			i=mini(7,int(b.elapsed/(0.053 if b.action=="bolt" else 0.079)))
-			if d==3 and i==7:
-				i=6
+		"bolt","fire","orb","barrage","meteor":
+			j=d+(5 if pose in ["bolt","barrage"] else 9)
+			i=mini(3,int(4*b.elapsed/release_at)) if not b.fired else mini(6,4+int((b.elapsed-release_at)*28))
 		"nova":
 			j=d+9
-			i=mini(3,int(b.elapsed*6)) if not b.fired else mini(6,4+int((b.elapsed-1.33)*9))
-			bounce=clampf(b.elapsed*4,0,4)
+			i=mini(3,int(b.elapsed*6)) if not b.fired else mini(6,4+int((b.elapsed-Battle.EXPLOSION_RELEASE)*9))
 			color=Color(1.35,1.12,1.04)
 		"hit":
 			j=13+seq
@@ -255,7 +265,7 @@ func paint_enemy(e:Dictionary):
 	var p=e.p
 	var flip=false
 	var col=WHITE
-	var d=hero_row(e.look)
+	var d=b.facing_row(e.look)
 	if e.mode=="move":
 		if d==0:
 			row+=1
@@ -323,10 +333,12 @@ func objects():
 		telegraph(zone.p,zone.radius,zone.t/zone.life,true)
 	for meteor in b.meteors:
 		var progress = clampf(meteor.t/meteor.life,0.0,1.0)
-		telegraph(meteor.p,meteor.radius,progress,true)
-		var extent:float = meteor.radius*0.86
-		draw_texture_rect(METEOR_SIGIL, Rect2(meteor.p-Vector2(extent,extent*0.68),
-			Vector2(extent*2,extent*1.36)),false,Color(1,0.76,0.67,0.25+progress*0.5))
+		var extent:float = meteor.radius+10.0
+		draw_circle(meteor.p,extent,Color(0.80,0.09,0.29,0.13+progress*0.16))
+		draw_arc(meteor.p,extent,0,TAU,42,Color(1,0.28,0.45,0.50+progress*0.42),2.0)
+		draw_arc(meteor.p,extent-4.0,-PI/2,-PI/2+progress*TAU,42,Color("ffdbab"),2.5)
+		draw_texture_rect(METEOR_SIGIL, Rect2(meteor.p-Vector2(extent,extent*0.70),
+			Vector2(extent*2,extent*1.4)),false,Color(1,0.52,0.67,0.28+progress*0.53))
 	ellipse(b.pos,15,5.4,Color(0.05,0.08,0.09,0.50))
 	if b.shield>0:
 		var ward_alpha=clampf(b.shield/95.0,0.35,1.0)*(0.60+0.10*sin(t*6))
@@ -336,8 +348,11 @@ func objects():
 			var angle=t*1.4+i*TAU/6
 			diamond(b.pos-Vector2(0,27)+Vector2.from_angle(angle)*43,3.0,Color(0.67,0.95,1.0,ward_alpha))
 	if b.action=="nova" and not b.fired:
-		var ratio=minf(1,b.elapsed/1.33)
-		magic(10,mini(5,1+int(ratio*6)),b.aim,332,0.62+0.34*ratio,0.83)
+		var ratio=minf(1,b.elapsed/Battle.EXPLOSION_RELEASE)
+		var extent = b.spell_radius("nova",b.cast_power)
+		draw_circle(b.aim,extent,Color(0.92,0.30,0.12,0.09+ratio*0.12))
+		draw_arc(b.aim,extent,0,TAU,96,Color(1,0.64,0.2,0.47+ratio*0.43),2.0+ratio*2.0)
+		magic(10,mini(5,1+int(ratio*6)),b.aim,extent*1.65,0.62+0.34*ratio,0.83)
 		magic(6,mini(4,1+int(ratio*5)),b.pos,122,1.0,0.53)
 		aura(b.aim,352*ratio,Color(1,0.26,0.04,0.29),0.77)
 		for n in 11:
@@ -395,16 +410,17 @@ func special(f:Dictionary):
 			for offset in [Vector2(-0.8,-0.2),Vector2(0.12,-0.65),Vector2(0.85,0.3),Vector2(-0.45,0.58)]:
 				corners.append(center+offset.rotated(angle)*w)
 			draw_colored_polygon(corners,fade(f.tint,1.0-q*q))
-		"orb_impact":
-			var frame = mini(6, int(q*7.0))
-			draw_texture_rect_region(ORB_ART,Rect2(p-Vector2(w,w)*0.5,Vector2(w,w)),
-				Rect2(frame*256,1024,256,256),fade(WHITE,1.0-q*q))
+		"charged_fire_impact":
+			var frame = mini(6,int(q*7.0))
+			aura(p,w*1.15,Color(1.0,0.31,0.07,0.66*(1.0-q)))
+			magic(4,frame,p,w,1.0-q*q,0.92)
+			magic(13,4+mini(3,int(q*4.0)),p+Vector2(0,15),w*(0.50+q*0.75),1.0-q,0.61)
 		"meteor_impact":
 			var frame = mini(7, int(q*8.0))
 			draw_texture_rect_region(METEOR_ART,Rect2(p-Vector2(w,w)*0.5,Vector2(w,w)),
 				Rect2(frame*256,256,256,256),fade(WHITE,1.0-q*q))
 		"ghost":
-			var d=hero_row(f.v)
+			var d=b.facing_row(f.v)
 			cut(HERO,0,d,Vector2(128,144),p-Vector2(0,26),Vector2(52,58),fade(f.tint,0.52*(1-q)))
 		"spark","dust":
 			p+=f.v*f.time*(1.0-q*0.52)
@@ -426,19 +442,22 @@ func special(f:Dictionary):
 				aura(p-Vector2(0,93),145*(1-q),fade(CREAM,1-q*3),3.6)
 		"ring":
 			magic(13,4+mini(3,int(q*4)),p,w*(0.49+q*0.64),1-q,0.62)
-		"firewave":
-			var direction:Vector2=f.v.normalized()
-			var side=direction.orthogonal()
-			var spread=10.0+q*33.0
-			var reach=19.0+q*72.0
-			var a=p-direction*reach-side*spread
-			var c=p-direction*reach+side*spread
-			var end=p+direction*(reach*0.52)
-			draw_line(a,end,fade(f.tint,1.0-q*0.72),maxf(2.0,w*(1.0-q)*0.095))
-			draw_line(end,c,fade(Color("fff0a5"),1.0-q),maxf(1.7,w*(1.0-q)*0.068))
-			for i in 5:
-				var arc_point=p+direction*reach*0.24+side*spread*(i/2.0-1.0)
-				aura(arc_point,maxf(3.0,w*(1.0-q)*0.11),fade(f.tint,0.72*(1.0-q)))
+		"shockwave":
+			var radius = w*(1.0-pow(1.0-q,2.2))
+			draw_arc(p,radius,0,TAU,112,fade(f.tint,1.0-q),maxf(2.0,11.0*(1.0-q)))
+			draw_arc(p,radius*0.91,0,TAU,112,fade(CREAM,(1.0-q)*0.72),2.0)
+			draw_arc(p,radius*0.76,0,TAU,96,fade(Color("ff6749"),(1.0-q)*0.70),3.0)
+		"barrage":
+			var end = p+Vector2(f.v)*w
+			var side = Vector2(f.v).orthogonal()*Battle.BARRAGE_HALF_WIDTH
+			draw_colored_polygon(PackedVector2Array([p+side,end+side,end-side,p-side]),fade(f.tint,0.33*(1.0-q)))
+			var lift = Vector2(0,-14)
+			draw_line(p+lift,end+lift,fade(f.tint,1.0-q),maxf(1.0,10.0*(1.0-q)))
+			draw_line(p+lift,end+lift,fade(CREAM,1.0-q),maxf(1.0,3.0*(1.0-q)))
+			for lane in [-1,1]:
+				var offset = side*0.56*lane+lift
+				var streak = p.lerp(end,minf(1.0,q*1.9))+offset
+				draw_line(streak-Vector2(f.v)*minf(w*q,61.0),streak,fade(Color("ffb568"),1.0-q),2.5)
 		"ward":
 			aura(p,w*(0.9+q*0.45),fade(Color("71e9ff"),0.52*(1.0-q)))
 			draw_arc(p,w*(0.42+q*0.30),-PI/2+q*TAU,PI/2+q*TAU,32,fade(Color("d2fbff"),1.0-q*0.75),3.2*(1.0-q)+0.7)
@@ -447,6 +466,19 @@ func special(f:Dictionary):
 				cut(BEAST,4,13,Vector2(128,120),p-Vector2(0,w*0.22),Vector2(w,w*0.62),fade(f.tint,1-q*q))
 				aura(p,w*1.45,fade(f.tint,0.52*(1-q)))
 			draw_arc(p,(0.32+q*0.68)*w*0.5,0,TAU,48,fade(f.tint,1-q),2.6*(1-q)+0.4)
+
+func draw_charged_fireball(center:Vector2, power:float):
+	var diameter:float = b.orb_radius(power)*2.0
+	var width = diameter*1.42
+	aura(center,width*1.55,Color(1.0,0.27,0.04,0.49+power*0.22))
+	draw_circle(center,diameter*0.32,Color("ef621f"))
+	magic(11,2+mini(5,int(power*6.0)),center,width,1.0,1.0)
+	var orbit = diameter*(0.49+power*0.18)
+	for i in 3+int(power*5.0):
+		var angle = b.ticks*(5.0+power*2.5)+float(i)*2.4
+		var dir = Vector2.from_angle(angle)
+		var ember = center+dir*orbit
+		draw_line(ember,ember-dir.orthogonal()*(2.5+power*4.0),Color(1.0,0.64,0.23,0.83),1.3+power,true)
 
 func projectiles():
 	for meteor in b.meteors:
@@ -461,17 +493,26 @@ func projectiles():
 			Rect2(head-Vector2(width*0.34,width*0.7),Vector2(width,width)),
 			Rect2(frame*256,0,256,256))
 	for bullet in b.shots:
-		var p=bullet.p-Vector2(0,16)
-		var w=(48.0+float(bullet.get("charge",0.0))*50.0) if bullet.get("orb",false) else 61 if bullet.power else 34
-		aura(p,w*1.85,Color(1,0.33,0.05,0.39))
+		var airborne = Vector2(0,b.orb_height(Vector2(bullet.v).normalized()) if bullet.orb else 16)
+		var p:Vector2 = bullet.p-airborne
+		var w = 61.0 if bullet.power else 34.0
+		if bullet.orb:
+			w=50.0+64.0*float(bullet.charge)
+			aura(p,36.0+65.0*float(bullet.charge),Color(1.0,0.31,0.04,0.54))
+		else:
+			aura(p,w*1.85,Color(1,0.33,0.05,0.39))
 		draw_set_transform(origin+p*zoom,bullet.v.angle(),Vector2(zoom,zoom))
-		if bullet.get("orb",false):
-			var frame = mini(7, roundi(float(bullet.charge)*7.0))
-			draw_texture_rect_region(ORB_ART,Rect2(-w*0.7,-w*0.5,w,w),
-				Rect2(frame*256,768,256,256))
+		if bullet.orb:
+			var frame = mini(7,2+roundi(float(bullet.charge)*5.0))
+			magic(0,frame,Vector2(-w*0.28,0.0),w*1.46,0.92,0.78)
 		else:
 			magic(12,int(bullet.age*22)%3,-Vector2(w*0.24,0),w)
 		world_transform()
+		if bullet.orb:
+			draw_charged_fireball(p,bullet.charge)
+	if b.action=="orb" and not b.fired:
+		var muzzle: Vector2 = b.orb_muzzle(b.cast_direction,b.cast_power)
+		draw_charged_fireball(muzzle-Vector2(0,b.orb_height(b.cast_direction)),b.cast_power)
 	if b.action=="nova" and not b.fired:
 		var p=b.pos-Vector2(0,64+b.elapsed*12)
 		aura(p,107,Color(1,0.54,0.12,0.78))
@@ -499,7 +540,7 @@ func world_ui():
 		var p=origin+b.pos*zoom
 		var charging=b.action=="nova"
 		var label="EXPLOSION" if charging else "Kiệt sức"
-		var q=minf(1.0,b.elapsed/1.33) if charging else (b.elapsed+(1.4 if b.action=="rise" else 0.0))/2.03
+		var q=minf(1.0,b.elapsed/Battle.EXPLOSION_RELEASE) if charging else (b.elapsed+(1.4 if b.action=="rise" else 0.0))/2.03
 		var center=p+Vector2(0,35 if p.y<size.y-104 else -124)
 		text_at(label,center,18,GOLD if charging else BLUE,0,FONT,5)
 		draw_rect(Rect2(center+Vector2(-61,12),Vector2(122,10)),INK)
@@ -522,15 +563,28 @@ func weather_layer():
 	if b.red>0.0:
 		draw_texture_rect(shade,Rect2(Vector2.ZERO,size),false,fade(Color("f51e25"),b.red*1.92))
 
+func paint_barrage_warning():
+	var winding: bool = b.action=="barrage" and not b.fired
+	if not winding and (not b.barrage_held or b.mp<Battle.COST.barrage or b.action not in ["idle","run","barrage"]):
+		return
+	var direction: Vector2 = b.cast_direction if b.action=="barrage" else b.barrage_direction
+	if direction.is_zero_approx():
+		direction=b.face
+	var start: Vector2 = b.pos
+	var end = start+direction*b.barrage_length(start,direction)
+	var side = direction.orthogonal()*Battle.BARRAGE_HALF_WIDTH
+	var progress = clampf(b.elapsed/Battle.BARRAGE_RELEASE,0.0,1.0) if winding else 0.0
+	var color = spell_color("barrage")
+	draw_colored_polygon(PackedVector2Array([start+side,end+side,end-side,start-side]),fade(color,0.18+progress*0.17))
+	draw_polyline(PackedVector2Array([start-side,start+side,end+side,end-side,start-side]),fade(color,0.78),1.6)
+	if winding:
+		var mark = start.lerp(end,progress)
+		draw_line(mark-side,mark+side,fade(Color("ffd4a5"),0.92),2.3)
+
 func paint_game():
 	world_transform()
 	ground()
-	if b.action=="bolt" and not b.fired:
-		var end=b.pos+b.face*Battle.REACH
-		var side=b.face.orthogonal()*18.0
-		draw_colored_polygon(PackedVector2Array([b.pos+side,end+side,end-side,b.pos-side]),Color(1,0.12,0.09,0.19))
-		draw_line(b.pos+side,end+side,Color(1,0.19,0.13,0.68),1.5)
-		draw_line(b.pos-side,end-side,Color(1,0.19,0.13,0.68),1.5)
+	paint_barrage_warning()
 	for f in b.effects:
 		if f.name in ["scorch","ghost","dust","halo"]:
 			special(f)

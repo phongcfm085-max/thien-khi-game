@@ -5,24 +5,25 @@ const PORTRAIT_TIRED = preload("res://assets/sliced/megumin_expression_portraits
 const PORTRAIT_HURT = preload("res://assets/sliced/megumin_expression_portraits/sad.png")
 const POTION_HP = preload("res://assets/sliced/inventory_chests_items_cat_and_results/hp_potion.png")
 const POTION_MP = preload("res://assets/sliced/inventory_chests_items_cat_and_results/mana_potion.png")
-const SKILL_ORB_ICON = preload("res://assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/skill_icon_4.png")
 const SKILL_METEOR_ICON = preload("res://assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/skill_icon_3.png")
 const METER_FRAME = preload("res://assets/sliced/fantasy_rpg_ui_hud_and_skill_icons/meter_empty.png")
 const Soundstage = preload("res://scripts/audio.gd")
-const KEYMAP = {KEY_J:"bolt",KEY_I:"arc",KEY_K:"fire",KEY_Q:"ward",KEY_L:"nova",KEY_SPACE:"dash",KEY_E:"use"}
+const KEYMAP = {KEY_J:"bolt",KEY_K:"fire",KEY_Q:"ward",KEY_L:"nova",KEY_SPACE:"dash",KEY_E:"use"}
 const SLOTS = {
 	"bolt":[98.0,104.0,92.0,"staff","active","Giữ"],
 	"dash":[206.0,104.0,82.0,"dash","flash","Space"],
 	"fire":[98.0,205.0,82.0,"fireball","flare","K"],
-	"arc":[206.0,205.0,82.0,"arc","arc","I"],
+	"meteor":[206.0,205.0,82.0,"nova","nova","I"],
 	"nova":[98.0,306.0,94.0,"ult","nova","L"],
 	"ward":[206.0,306.0,82.0,"ward","ward","Q"],
 	"orb":[300.0,205.0,82.0,"core","core","U"],
+	"barrage":[300.0,306.0,82.0,"flare","flare","F"],
 	"use":[300.0,104.0,73.0,"hand","hand","E"]
 }
-const SKILL_NAMES = {"bolt":"Đạn phép","arc":"Xé gió","fire":"Hỏa cầu","ward":"Khiên",
-	"dash":"Lướt","nova":"Mưa thiên thạch","orb":"Cầu tích lực"}
-const SKILL_ORDER = ["bolt","dash","fire","arc","nova","ward","orb"]
+const SKILL_NAMES = {"bolt":"Đạn phép","meteor":"Mưa thiên thạch","fire":"Hỏa cầu","ward":"Khiên",
+	"dash":"Lướt","nova":"Explosion","orb":"Cầu lửa tích lực","barrage":"Skill 1 · Bắn dải"}
+const SKILL_ORDER = ["bolt","dash","fire","meteor","nova","ward","orb","barrage"]
+const CHARGE_KEYS = {KEY_U:"orb",KEY_L:"nova",KEY_I:"meteor"}
 const SETTINGS_FILE = "user://records.cfg"
 var audio = Soundstage.new()
 var page = "title"
@@ -63,13 +64,16 @@ func _ready():
 		best=settings.get_value("stats","best",0.0)
 		guide_seen=settings.get_value("settings","guide",false)
 		var order = settings.get_value("settings","skill_order",[])
-		if order is Array and order.size() == SKILL_ORDER.size():
-			var sorted_order = order.duplicate()
-			var defaults = SKILL_ORDER.duplicate()
-			sorted_order.sort()
-			defaults.sort()
-			if sorted_order == defaults:
-				skill_order = order
+		if order is Array:
+			var restored = []
+			for slot in order:
+				var key = "meteor" if slot=="arc" else slot
+				if key in SKILL_ORDER and key not in restored:
+					restored.append(key)
+			for key in SKILL_ORDER:
+				if key not in restored:
+					restored.append(key)
+			skill_order=restored
 	mobile = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 	size=get_viewport_rect().size
 	camera_step(0,true)
@@ -203,7 +207,7 @@ func pointer_down(id:int,p:Vector2):
 		if key=="use" and b.interaction()=="":
 			continue
 		if p.distance_to(skill_center(key)) < SLOTS[key][2]*0.54:
-			if key in ["nova","dash","orb"]:
+			if key in ["nova","meteor","dash","orb","barrage"]:
 				if aim_pointer!=-99:
 					return
 				aim_pointer=id
@@ -226,11 +230,14 @@ func pointer_down(id:int,p:Vector2):
 		b.press("bolt")
 
 func update_aim():
-	var limit = Battle.REACH+360.0 if aim_skill=="nova" else 300.0 if aim_skill=="orb" else 153.0
-	if aim_stick==Vector2.ZERO:
-		aim_world=b.focus_point() if aim_skill=="nova" else b.pos+b.face*limit
-	else:
-		aim_world=(b.pos+aim_stick*limit).clamp(Vector2(68,79),Vector2(1276,685))
+	var limit = Battle.BARRAGE_LENGTH if aim_skill=="barrage" else b.aim_range(aim_skill)
+	var offset = aim_stick*limit
+	if aim_stick.is_zero_approx():
+		offset=b.face*limit
+		if aim_skill in Battle.GROUND_CASTS:
+			var enemy: Dictionary = b.nearest(limit,false)
+			offset=enemy.p-b.pos if enemy else b.face*limit*0.45
+	aim_world=(b.pos+offset).clamp(Vector2(68,79),Vector2(1276,685))
 
 func drag(id:int,p:Vector2):
 	if id==aim_pointer:
@@ -239,16 +246,15 @@ func drag(id:int,p:Vector2):
 		update_aim()
 	elif id==stick_id:
 		var d=(p-stick_start)/56.0
-		analog=d.limit_length(1.0) if d.length()>0.105 else Vector2.ZERO
+		var strength = clampf((d.length()-0.12)/0.88,0.0,1.0)
+		analog=d.normalized()*strength
 
 func release(id:int, canceled:bool=false):
 	pressed.erase(id)
 	if id==aim_pointer:
 		var kind=aim_skill
-		if not canceled and kind=="nova":
-			b.cast_world("nova",aim_world,aim_charge)
-		elif not canceled and kind=="orb":
-			b.cast_orb(aim_world,aim_charge)
+		if not canceled and (kind in Battle.GROUND_CASTS or kind=="orb"):
+			b.cast_world(kind,aim_world,aim_charge)
 		elif not canceled and kind=="dash":
 			b.move_dash_to(aim_world)
 		aim_pointer=-99
@@ -259,15 +265,17 @@ func release(id:int, canceled:bool=false):
 		analog=Vector2.ZERO
 
 func _input(event):
-	if event is InputEventKey and event.keycode in [KEY_U,KEY_L]:
-		var spell = "orb" if event.keycode==KEY_U else "nova"
+	if event is InputEventKey and CHARGE_KEYS.has(event.keycode):
+		var spell: String = CHARGE_KEYS[event.keycode]
 		if page=="game" and event.pressed and not event.echo and aim_pointer==-99:
 			aim_pointer=-2
 			aim_skill=spell
 			aim_charge=0.0
-			aim_world=b.focus_point() if spell=="nova" else b.pos+b.face*300.0
+			aim_stick=Vector2.ZERO
+			update_aim()
 		elif not event.pressed and aim_pointer==-2 and aim_skill==spell:
-			aim_world=b.focus_point() if spell=="nova" else b.pos+b.face*300.0
+			aim_stick=Vector2.ZERO
+			update_aim()
 			release(-2)
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -283,6 +291,8 @@ func _input(event):
 				change("return")
 		elif k==KEY_M and page in ["game","map"]:
 			change("map" if page=="game" else "return")
+		elif page=="game" and k==KEY_F:
+			b.press("barrage")
 		elif page=="game" and KEYMAP.has(k):
 			b.press(KEYMAP[k])
 	elif event is InputEventScreenTouch:
@@ -290,6 +300,8 @@ func _input(event):
 		if event.pressed:
 			pointer_down(event.index,event.position)
 		else:
+			if event.index==aim_pointer and not event.canceled:
+				drag(event.index,event.position)
 			release(event.index, event.canceled)
 	elif event is InputEventScreenDrag:
 		drag(event.index,event.position)
@@ -297,6 +309,8 @@ func _input(event):
 		if event.pressed:
 			pointer_down(-1,event.position)
 		else:
+			if aim_pointer==-1:
+				drag(-1,event.position)
 			release(-1)
 	elif event is InputEventMouseMotion:
 		hover=event.position
@@ -313,9 +327,11 @@ func _physics_process(dt):
 	move_vec=(analog+keyboard_dir()).limit_length()
 	if aim_pointer!=-99:
 		update_aim()
-		if aim_skill in ["nova","orb"]:
+		if aim_skill in ["nova","meteor","orb"]:
 			aim_charge=minf(3.0,aim_charge+dt)
-	b.tick(dt,move_vec,pressed.values().has("bolt") or Input.is_key_pressed(KEY_J))
+	b.barrage_direction=aim_stick.normalized() if aim_skill=="barrage" else Vector2.ZERO
+	b.tick(dt,move_vec,pressed.values().has("bolt") or Input.is_key_pressed(KEY_J),
+		aim_skill=="barrage" or Input.is_key_pressed(KEY_F))
 	for s in b.sounds:
 		audio.play(s)
 	b.sounds.clear()
@@ -468,14 +484,27 @@ func hero_portrait() -> Texture2D:
 		return PORTRAIT_HURT
 	if b.action in ["fall","rise"] or b.mp<18:
 		return PORTRAIT_TIRED
-	if aim_skill in ["nova","orb"] or b.action=="nova":
+	if aim_skill in ["nova","meteor","orb","barrage"] or b.action in ["nova","meteor","barrage"]:
 		return PORTRAIT_CAST
 	return PORTRAIT_READY
 
 func skill_picture(id:String, center:Vector2, width:float, tint:Color=WHITE, lit:bool=false):
 	if id=="orb":
-		imported_icon(SKILL_ORB_ICON,center,width,tint)
-	elif id=="nova":
+		draw_circle(center,width*0.40,Color("3b1511"))
+		draw_arc(center,width*0.40,0,TAU,36,spell_color(id)*tint,2.2)
+		magic(11,5,center,width*1.15,1.0,1.0,tint)
+	elif id=="barrage":
+		var red = spell_color(id)*tint
+		draw_circle(center,width*0.40,Color("341724"))
+		draw_arc(center,width*0.40,0,TAU,36,red,2.2)
+		for lane in [-1,0,1]:
+			var start = center+Vector2(-0.22+lane*0.06,0.19+lane*0.07)*width
+			var end = start+Vector2(0.37,-0.37)*width
+			draw_line(start,end,fade(red,0.75),width*0.077,true)
+			if lane==0:
+				draw_line(start,end,CREAM*tint,width*0.026,true)
+		text_at("1",center+Vector2(-0.21,-0.20)*width,maxi(12,int(width*0.23)),CREAM*tint,0,FONT,2)
+	elif id=="meteor":
 		imported_icon(SKILL_METEOR_ICON,center,width,tint)
 	else:
 		icon(SLOTS[id][4 if lit else 3],center,width,tint)
@@ -529,27 +558,42 @@ func hud():
 		if name!="use" or b.interaction()!="":
 			skill(name)
 	if aim_pointer!=-99:
-		var c=Color("ffb749") if aim_skill=="nova" else Color("8eeaff")
+		var c=spell_color(aim_skill)
 		var screen=origin+aim_world*zoom
 		if aim_skill=="orb":
-			var charge_ratio = aim_charge/3.0
-			var point = origin+(b.pos-Vector2(0,37))*zoom
-			var width = (28.0+26.0*charge_ratio)*zoom
-			var frame = mini(7,int(charge_ratio*8.0))
-			draw_texture_rect_region(ORB_ART,Rect2(point-Vector2(width,width)*0.5,Vector2(width,width)),
-				Rect2(frame*256,512,256,256))
+			var dir: Vector2 = b.pos.direction_to(aim_world)
+			if dir.is_zero_approx():
+				dir=b.face
+			var power = aim_charge/3.0
+			var muzzle: Vector2 = origin+(b.orb_muzzle(dir,power)-Vector2(0,b.orb_height(dir)))*zoom
+			draw_set_transform(muzzle,0.0,Vector2.ONE*zoom)
+			draw_charged_fireball(Vector2.ZERO,power)
+			screen_transform()
 		if aim_pointer>=-1:
 			var center = skill_center(aim_skill)
 			draw_arc(center,38,0,TAU,40,fade(c,0.85),2.0)
 			draw_circle(center+aim_stick*33.0,8,fade(c,0.92))
-		var radius=((246.0+aim_charge/3.0*70.0) if aim_skill=="nova" else (18.0+aim_charge/3.0*16.0) if aim_skill=="orb" else 18.0)*zoom
-		draw_line(origin+b.pos*zoom,screen,Color(c,0.65),2.0)
-		draw_circle(screen,radius,Color(c,0.10))
-		draw_arc(screen,radius,0,TAU,64,c,3.2)
-		draw_arc(screen,radius*0.78,-PI/4,PI/4,20,Color(c,0.88),2.0)
-		draw_arc(screen,radius*0.78,PI*0.75,PI*1.25,20,Color(c,0.88),2.0)
-		icon("nova" if aim_skill=="nova" else "flash",screen,42,c)
-		var tip="TÍCH LỰC %.0f%% · THẢ ĐỂ GIÁNG THIÊN THẠCH" % (aim_charge/3.0*100.0) if aim_skill=="nova" else "TÍCH CẦU %.0f%% · THẢ ĐỂ BẮN" % (aim_charge/3.0*100.0) if aim_skill=="orb" else "THẢ TAY · LƯỚT TỚI"
+		var ratio = aim_charge/3.0
+		var tip: String
+		if aim_skill=="barrage":
+			tip="GIỮ ĐỂ BẮN LIÊN TỤC"
+		else:
+			var radius = b.spell_radius(aim_skill,ratio) if aim_skill in Battle.GROUND_CASTS else (12.0+ratio*7.0 if aim_skill=="orb" else 18.0)
+			radius*=zoom
+			draw_line(origin+b.pos*zoom,screen,Color(c,0.65),2.0)
+			draw_circle(screen,radius,Color(c,0.10))
+			draw_arc(screen,radius,0,TAU,64,c,3.2)
+			draw_arc(screen,radius*0.78,-PI/4,PI/4,20,Color(c,0.88),2.0)
+			draw_arc(screen,radius*0.78,PI*0.75,PI*1.25,20,Color(c,0.88),2.0)
+			var marker = "ult" if aim_skill=="nova" else "nova" if aim_skill=="meteor" else "flash"
+			if aim_skill=="orb":
+				diamond(screen,4.2,c)
+				var direction = (screen-(origin+b.pos*zoom)).normalized()
+				var wing = direction.orthogonal()*5.0
+				draw_polyline(PackedVector2Array([screen-direction*11.0+wing,screen-direction*4.0,screen-direction*11.0-wing]),c,1.6,true)
+			else:
+				icon(marker,screen,42,c)
+			tip="TÍCH LỰC %.0f%% · THẢ ĐỂ NỔ" % (ratio*100.0) if aim_skill=="nova" else "MƯA THIÊN THẠCH %.0f%% · THẢ ĐỂ GỌI" % (ratio*100.0) if aim_skill=="meteor" else "CẦU LỬA %.0f%% · THẢ ĐỂ BẮN" % (ratio*100.0) if aim_skill=="orb" else "THẢ TAY · LƯỚT TỚI"
 		text_at(tip,Vector2(size.x*0.5,size.y-84-pad),17,c,0,TITLE,2)
 	if b.notice_t>0:
 		text_at(b.notice,Vector2(size.x*0.5,size.y-63-pad),24,fade(GOLD,minf(1,b.notice_t*2)),0,TITLE,5)
@@ -598,16 +642,18 @@ func modal():
 		var help = [
 			["joystick","Di chuyển","Kéo bên trái hoặc dùng WASD. Chạm nhiệm vụ để xem bản đồ."],
 			["staff","Đạn phép   ·   J","Giữ để bắn. Tốn 4 mana mỗi phát, trúng mục tiêu hồi 4 mana."],
-			["arc","Xé gió   ·   I","Đòn quét hình quạt, đánh nhiều quái phía trước. Tốn 14 mana."],
+			["flare","Skill 1 · Bắn dải   ·   F","Giữ để bắn liên tục trong dải đỏ. Tốn 8 mana mỗi phát."],
 			["fireball","Hỏa cầu   ·   K","Tốn 24 mana. Gây sát thương lên các mục tiêu đứng gần nhau."],
 			["ward","Khiên   ·   Q","Tốn 20 mana. Hấp thụ tối đa 95 sát thương trong 4,8 giây."],
 			["dash","Lướt   ·   Space","Kéo nút tới nơi muốn lướt. Tầm tối đa 153 đơn vị."],
-			["nova","Mưa thiên thạch   ·   L","Giữ để tích lực, kéo ngắm rồi thả. Tốn 72 mana."],
+			["nova","Mưa thiên thạch   ·   I","Gọi nhiều đợt thiên thạch vào vùng đã chọn. Tốn 40 mana."],
+			["ult","Explosion   ·   L","Tích lực, kéo ngắm rồi thả để gây một vụ nổ. Tốn 72 mana."],
+			["fireball","Cầu lửa tích lực   ·   U","Giữ tối đa 3 giây để tăng kích thước và sát thương. Tốn 24 mana."],
 			["core","Lõi thạch anh","Hạ 5 quái để gọi hộ vệ. Đánh bại nó rồi nhặt lõi để thắng."]
 		]
 		for i in help.size():
-			var q=c+Vector2(-318,-180+i*49)
-			icon(help[i][0],q,47 if i!=7 else 42)
+			var q=c+Vector2(-318,-178+i*41)
+			icon(help[i][0],q,43 if i!=9 else 38)
 			text_at(help[i][1],q+Vector2(44,-11),18,GOLD,-1)
 			text_at(help[i][2],q+Vector2(44,12),16,CREAM,-1)
 		button("return","Đã hiểu",c+Vector2(0,230),212,52,true)
@@ -643,7 +689,7 @@ func modal():
 			["Tốc độ chạy", "135 đơn vị/s"],
 			["Khiên", "%d / 95" % int(b.shield)],
 			["Đạn phép", "18 sát thương"],
-			["Hỏa cầu / Cầu tích lực", "61 / 36–65 sát thương"],
+			["Hỏa cầu / Cầu lửa tích lực", "61 / 36–65 sát thương"],
 			["Thiên thạch", "318–388 sát thương"],
 			["Đã gây", str(b.damage_dealt)],
 			["Liên kích cao nhất", str(b.best_combo)]

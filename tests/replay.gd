@@ -35,7 +35,7 @@ func _physics_process(dt):
 			var aim_point=b.pos+Vector2(210,-70) if seen==0 else (sum/seen)+Vector2(112,-55)
 			aim_point=aim_point.clamp(Vector2(68,79),Vector2(1276,685))
 			pointer_down(91,skill_center("nova"))
-			drag(91,origin+aim_point*zoom)
+			drag(91,skill_center("nova")+(aim_point-b.pos)*90.0/b.aim_range("nova"))
 			ultimate_drag_release=n+24
 			ultimate_drag_used=true
 		elif ultimate_drag_release>=0 and n>=ultimate_drag_release:
