@@ -492,6 +492,22 @@ func modal():
 			text_at(help[i][2],q+Vector2(44,12),16,CREAM,-1)
 		button("return","Đã hiểu",c+Vector2(0,230),212,52,true)
 		return
+	if page=="skills":
+		panel(c,Vector2(780,525))
+		text_at("Bàn kỹ năng",c-Vector2(0,218),37,GOLD,0,TITLE,3)
+		text_at("Chọn phép đã mở để xem vị trí phím",c-Vector2(0,178),17,CREAM)
+		var ids=["bolt","arc","fire","ward","dash","nova"]
+		var labels=["Đạn phép","Xé gió","Hỏa cầu","Khiên","Lướt","Explosion"]
+		for i in ids.size():
+			var col=i%3
+			var row=i/3
+			var pos=c+Vector2(-235+col*235,-81+row*136)
+			frame(Rect2(pos-Vector2(99,52),Vector2(198,108)),Color("291c24"),Color("bc8848"),12,2)
+			icon(SLOTS[ids[i]][3],pos-Vector2(51,0),70)
+			text_at(labels[i],pos+Vector2(-4,-12),17,CREAM)
+			text_at(str(SLOTS[ids[i]][5]),pos+Vector2(-4,18),19,GOLD,0,TITLE)
+		button("return","Quay lại",c+Vector2(0,209),240,51,true)
+		return
 	panel(c,Vector2(488,487))
 	var heading={"pause":"Tạm dừng","options":"Cài đặt","won":"Chiến thắng","lost":"Thất bại"}[page]
 	text_at(heading,c-Vector2(0,175),40,GOLD,0,TITLE)
@@ -500,8 +516,9 @@ func modal():
 		button("continue","Tiếp tục",c-Vector2(0,73),279,55,true)
 		button("map","Bản đồ",c-Vector2(0,6),276,49)
 		button("help","Hướng dẫn",c+Vector2(0,56),276,49)
-		button("options","Cài đặt",c+Vector2(0,118),276,49)
-		button("title","Về màn hình chính",c+Vector2(0,180),276,49)
+		button("skills","Kỹ năng",c+Vector2(0,112),276,49)
+		button("options","Cài đặt",c+Vector2(0,166),276,49)
+		button("title","Về màn hình chính",c+Vector2(0,220),276,49)
 	elif page=="options":
 		var opts=[["sound","Âm thanh",audio.enabled],["shake","Rung màn hình",shake_on],["weather","Mưa giông",weather]]
 		for i in opts.size():
