@@ -159,7 +159,9 @@ func hero_row(dir:Vector2) -> int:
 
 func paint_hero():
 	var d = hero_row(b.face)
-	var i = int(b.ticks/0.14)%6
+	# Idle poses are deliberately slow so the sprite settles instead of flickering.
+	var idle_cycle = [0,1,2,3,4,5,6,7,6,5,4,3,2,1]
+	var i = idle_cycle[int(b.ticks*3.0)%idle_cycle.size()]
 	var j = d
 	var tex=HERO
 	var cells = Vector2(128,144)
@@ -168,14 +170,14 @@ func paint_hero():
 	var height=58.0
 	var width=52.0
 	var color=WHITE
-	var bounce = sin(b.ticks*4)*0.7
+	var bounce = sin(b.ticks*2.2)*0.85
 	var seq = [0,2,3,1][d]
 	if b.invincible>0 and b.action!="nova" and b.action!="dead":
 		color=Color(1.3,1.23,1.2,0.7+0.28*cos(b.ticks*42))
 	match b.action:
 		"run","dash":
 			var f = int(b.anim)%8
-			bounce=absf(sin(b.anim*TAU/8.0))*1.55
+			bounce=absf(sin(b.anim*TAU/8.0))*2.0
 			if d==0:
 				tex=BEAST
 				cells.y=120
