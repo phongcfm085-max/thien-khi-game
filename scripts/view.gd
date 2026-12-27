@@ -387,6 +387,9 @@ func special(f:Dictionary):
 				aura(p-Vector2(0,93),145*(1-q),fade(CREAM,1-q*3),3.6)
 		"ring":
 			magic(13,4+mini(3,int(q*4)),p,w*(0.49+q*0.64),1-q,0.62)
+		"dash_ring":
+			ellipse(p,w*(0.25+q*0.4),w*(0.08+q*0.11),fade(f.tint,0.28*(1-q)))
+			draw_arc(p,w*(0.2+q*0.35),0,TAU,32,fade(f.tint,0.65*(1-q)),1.4)
 		"firewave":
 			var direction:Vector2=f.v.normalized()
 			var side=direction.orthogonal()
