@@ -1,5 +1,7 @@
 extends RefCounted
 ## Combat runs at a fixed 60 Hz, separately from the view and input layer.
+const Ace = preload("res://scripts/ace.gd")
+var ace=Ace.new()
 const Forest = preload("res://scripts/forest.gd")
 const COOLDOWN = {"bolt":0.34,"ember":4.0,"fire":2.35,"arc":1.65,"ward":7.0,"nova":11.0,"dash":0.85,"meteor":9.0}
 const COST = {"bolt":0,"ember":32,"fire":24,"arc":14,"ward":20,"nova":72,"dash":0,"meteor":50}
@@ -180,6 +182,9 @@ func press(key:String):
 	if key == "use":
 		interact()
 		return
+	if ace.active:
+		ace.cast(self,key)
+		return
 	if COOLDOWN.has(key):
 		if mp < COST[key]:
 			toast("Cần %d mana" % COST[key],0.95)
@@ -188,6 +193,7 @@ func press(key:String):
 		buffer = 0.65 if key=="ember" else 0.47
 
 func begin_charge():
+	if ace.active: return ace.cast(self,"ember")
 	if state!="playing" or hp<=0 or action not in ["idle","run","bolt","arc","fire"]:
 		return false
 	if cooldown.ember>0 or mp<COST.ember:
@@ -201,6 +207,7 @@ func begin_charge():
 	return true
 
 func cancel_charge():
+	if ace.active: ace.cancel(self)
 	charge_held=false
 	charge_dir=Vector2.ZERO
 	if queue=="ember":
@@ -267,7 +274,7 @@ func point_shot(direction:Vector2):
 		face=direction.normalized()
 		return
 	if not target or target.hp<=0:
-		target=nearest(ORB_RANGE if action=="ember" else REACH)
+		target=nearest(340.0 if action=="fist" else ORB_RANGE if action=="ember" else REACH)
 	if target and target.hp>0:
 		aim=target.p
 		if not pos.is_equal_approx(aim):
@@ -281,6 +288,7 @@ func preview_shot():
 	preview_until=ticks+0.066
 	preview_dir=face
 	var length=9.0+(ORB_RANGE if action=="ember" else REACH+32.0)
+	if ace.active: length=350.0 if action=="fist" else 245.0
 	for e in enemies:
 		if e.hp<=0:
 			continue
@@ -409,7 +417,7 @@ func explode():
 	fx("blast",aim-Vector2(0,50),1.12,408)
 	sparks(aim-Vector2(0,36),74,Color("ffb530"),350.0)
 
-func hurt_enemy(e:Dictionary,amount:int,strong:bool):
+func hurt_enemy(e:Dictionary,amount:int,strong:bool,burn:bool=false):
 	if e.hp<=0:
 		return
 	var dmg = roundi(amount*(1.25 if opened else 1.0))
@@ -421,7 +429,12 @@ func hurt_enemy(e:Dictionary,amount:int,strong:bool):
 	e.hurt = 0.20
 	e.alert = true
 	e.knock = pos.direction_to(e.p)*(92.0 if strong else 39.0) if e.kind < 2 else Vector2.ZERO
-	number(e.p-Vector2(0,[30,51,74][e.kind]),str(dmg),Color("ffda72") if strong else Color("fff9da"),strong)
+	var label=e.p-Vector2(0,[30,51,74][e.kind])
+	if burn:
+		number(label+Vector2(23,10),str(dmg),Color("ff9c51"))
+		numbers.back().burn=true
+	else:
+		number(label,str(dmg),Color("ffda72") if strong else Color("fff9da"),strong)
 	sparks(e.p-Vector2(0,12),8 if strong else 4,Color("ffbb60"))
 	if e.hp<=0:
 		e.mode = "dead"
@@ -449,6 +462,7 @@ func hurt_enemy(e:Dictionary,amount:int,strong:bool):
 func hurt_hero(value:int,source:Vector2):
 	if hp<=0 or invincible>0:
 		return
+	if ace.counter(self): return
 	if shield>0:
 		var absorbed=minf(shield,value)
 		shield-=absorbed
@@ -578,6 +592,9 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 	if knock.length_squared()>1:
 		pos = map.slide(pos,knock*dt)
 		knock *= exp(-dt*10.0)
+	if ace.active:
+		ace.control(self,dt,move,holding)
+		return
 	if queue and buffer>0.0:
 		start_move(queue,move)
 		buffer -= dt
@@ -750,6 +767,7 @@ func tick(dt:float,move:Vector2,holding:bool):
 			fx("halo",Forest.BOSS,0.62,164,Color("85dbff"))
 	tick_hero(dt,move.limit_length(1.0),holding)
 	tick_shots(dt)
+	ace.tick(self,dt)
 	if not meteors.is_empty():
 		tick_rain(dt)
 	for i in range(enemies.size()-1,-1,-1):
@@ -762,9 +780,11 @@ func tick(dt:float,move:Vector2,holding:bool):
 		zone.t += dt
 		if zone.t>=zone.life:
 			fx("quake",zone.p,0.4,zone.radius*2.4,Color("b5a0ff"))
+			hazards.remove_at(i)
 			if zone.p.distance_to(pos)<=zone.radius:
 				hurt_hero(24,zone.origin)
-			hazards.remove_at(i)
+				# A successful counter may kill the guardian and clear all marks.
+				if hazards.is_empty(): break
 	tick_pickups(dt)
 	path_cd -= dt
 	if path_cd<=0:
@@ -778,6 +798,7 @@ func tick(dt:float,move:Vector2,holding:bool):
 				break
 
 func cast_world(key:String,point:Vector2) -> bool:
+	if ace.active: return ace.cast(self,key,point)
 	if key not in ["nova","meteor"]:
 		press(key)
 		return true
@@ -803,6 +824,7 @@ func cast_world(key:String,point:Vector2) -> bool:
 	return true
 
 func move_dash_to(point:Vector2) -> bool:
+	if ace.active: return ace.cast(self,"dash",point)
 	if state!="playing" or hp<=0 or cooldown.dash>0 or action in ["nova","meteor","fall","rise","dead"]:
 		return false
 	var delta=point-pos

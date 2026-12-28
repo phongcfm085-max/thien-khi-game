@@ -4,6 +4,8 @@ const Forest = preload("res://scripts/forest.gd")
 const LAND = preload("res://assets/forest.png")
 const COVER = preload("res://assets/cover.png")
 const ATLAS = preload("res://assets/interface.png")
+const AceArt=preload("res://scripts/ace_art.gd")
+const ACE_COVER=preload("res://assets/ace_cover.png")
 const Art = preload("res://scripts/art.gd")
 const BEAST = preload("res://assets/beasts.png")
 const MAGIC = preload("res://assets/magic.png")
@@ -102,6 +104,13 @@ func camera_step(dt:float,snap=false):
 		wanted=minf(1.33,size.y/535.0)
 		var margin=size*Vector2(0.35,0.36)/wanted
 		dst=(b.aim-Vector2(0,64)).clamp(b.pos-margin,b.pos+margin)
+	elif b.action in ["sun","dive","fist"] or b.ace.marks:
+		var focus=b.preview_end if b.action=="fist" else b.ace.goal
+		if b.ace.marks: focus=b.ace.marks[0].p
+		var delta=(focus-b.pos).limit_length(350)
+		var big=b.action=="sun" or not b.ace.marks.is_empty()
+		wanted=clampf(size.y/(absf(delta.y)+(355.0 if big else 256.0)),1.12,1.42 if big else 1.67)
+		dst=b.pos+delta*0.49-Vector2(0,48 if big else 26)
 	elif b.boss and b.boss.hp>0:
 		# Include the guardian's head, health bar and the warning circles.
 		var delta:Vector2 = (b.boss.p-b.pos).limit_length(295)
@@ -169,6 +178,7 @@ func ground():
 		draw_rect(Rect2(Vector2.ZERO,Forest.SIZE),Color(0.05,0.12,0.29,storm*0.34))
 
 func spell_targets():
+	AceArt.ground(self)
 	if rain_blend>0.01:
 		draw_rect(Rect2(Vector2.ZERO,Forest.SIZE),Color(0.09,0.015,0.07,0.14*rain_blend))
 	for m in b.meteors:
@@ -266,6 +276,9 @@ func paint_shot_pose(d:int,color:Color):
 		aura(tip,28,Color(1,0.77,0.27,0.92))
 
 func paint_hero():
+	if b.ace.active:
+		AceArt.hero(self)
+		return
 	var d=hero_row(b.face)
 	var color=WHITE
 	var s=b.elapsed
@@ -453,6 +466,9 @@ func objects():
 
 
 func special(f:Dictionary):
+	if f.name in AceArt.FX:
+		AceArt.special(self,f)
+		return
 	var q:float=f.time/f.duration
 	var p:Vector2=f.p
 	var w:float=f.size
@@ -530,6 +546,7 @@ func bullet_position(bullet:Dictionary) -> Vector2:
 	return p+offset*(1.0-smoothstep(0.0,0.115,bullet.age))
 
 func projectiles():
+	AceArt.effects(self)
 	for m in b.meteors:
 		if m.left>Battle.FALL_TIME:
 			continue
@@ -586,6 +603,7 @@ func projectiles():
 			draw_circle(p+Vector2.from_angle(i*97.1+b.ticks*2.8)*73*(1-x),1.1+x,fade(GOLD,x))
 
 func world_ui():
+	AceArt.hud(self)
 	for e in b.enemies:
 		if e.hp<=0 or e.kind==2:
 			continue
@@ -608,7 +626,7 @@ func world_ui():
 			p.y-=minf(54.0,p.y-107.0)*rise
 		else:
 			p.y-=54*rise
-		var s=(33 if n.big else 23)*(1+0.21*sin(minf(q*12,PI)))
+		var s=(33 if n.big else 17 if n.get("burn",false) else 23)*(1+0.21*sin(minf(q*12,PI)))
 		text_at(n.text,p,int(s),fade(n.tint,minf(1,(1-q)*4)),0,FONT,6)
 	if b.action in ["fall","rise"] or (b.action in ["ember","meteor","nova"] and not b.fired):
 		var p=origin+b.pos*zoom
@@ -650,13 +668,13 @@ func paint_game():
 	world_transform()
 	ground()
 	for f in b.effects:
-		if f.name in ["scorch","crater","ghost","dust","halo"]:
+		if f.name in ["scorch","crater","ghost","dust","halo","footfire","afterimage"]:
 			special(f)
 	spell_targets()
 	objects()
 	projectiles()
 	for f in b.effects:
-		if not f.name in ["scorch","crater","ghost","dust","halo"]:
+		if not f.name in ["scorch","crater","ghost","dust","halo","footfire","afterimage"]:
 			special(f)
 	screen_transform()
 	weather_layer()

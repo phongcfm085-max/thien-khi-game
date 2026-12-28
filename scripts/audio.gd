@@ -3,6 +3,10 @@ extends Node
 ## synthesized one-shots. Pitch randomization keeps repeated casts distinct.
 const TRACK = preload("res://assets/grove.ogg")
 const TIMBRES = {
+	"tag":[0.26,364,1070,0.08,0.31], "punch":[0.19,156,52,0.48,0.41],
+	"swoop":[0.31,327,71,0.72,0.44], "counter":[0.44,984,252,0.32,0.38],
+	"kindle":[0.62,106,680,0.24,0.33], "wing":[0.28,680,388,0.4,0.28],
+	"solar":[1.28,95,29,0.78,0.79],
 	"charged":[0.30,534,1050,0.17,0.28], "burst":[0.91,118,26,0.78,0.86],
 	"rain":[0.69,470,74,0.93,0.31], "stone":[0.37,169,41,0.79,0.43],
 	"bolt":[0.20,740,99,0.37,0.34], "hit":[0.17,240,64,0.61,0.45],

@@ -43,6 +43,19 @@ var pad = 0.0
 var track=0.0
 var map_open=false
 var guide_seen=false
+var start_ace=false
+const ACE_ICONS={"bolt":1,"ember":2,"dash":3,"arc":4,"fire":5,"ward":6,"nova":7,"meteor":8}
+const ACE_HELP=[
+	["joystick","Đổi tướng · C","Chạm chân dung ĐỔI cạnh thanh máu. Hai tướng chung HP và MP, hồi chiêu riêng."],
+	["bolt","Đánh thường · J","Giữ để đấm liên hoàn. Kéo để ngắm. Mỗi đòn trúng hồi 3 MP và gây cháy."],
+	["ember","Skill 1 · Hỏa quyền · F","Giữ 1,4 giây, kéo chọn hướng, thả để đấm. Tụ đầy để lại biển lửa. 22 MP."],
+	["dash","Skill 2 · Hỏa tốc · Space","Lướt qua địch, đốt đường chạy. Lướt hủy tụ lực mà không mất MP."],
+	["arc","Skill 3 · Lốc xích viêm · I","Xoay người đá ba lượt. Kéo cần để di chuyển trong lúc xoay. 14 MP."],
+	["fire","Skill 4 · Tam điểu · K","Ba chim lửa tìm mục tiêu, tự đổi hướng khi địch bị hạ. 18 MP."],
+	["ward","Skill 5 · Phản hỏa · Q","Chặn đòn đầu trong 1,32 giây để phản công và hoàn 12 MP."],
+	["nova","Skill 6 · Đại nhật · L","Giữ 1,95 giây, kéo chọn tâm rồi thả. Mặt trời rơi sau 0,72 giây. 45 MP."],
+	["meteor","Skill 7 · Phượng giáng · U","Kéo chọn nơi đáp. Mỗi tầng cháy thêm 16 sát thương, tối đa 3 tầng. 36 MP."]]
+
 
 func _ready():
 	setup_paint()
@@ -81,8 +94,22 @@ func clean_input():
 	move_vec=Vector2.ZERO
 	b.queue=""
 
+func switch_hero():
+	if page!="game" or not b.ace.switch(b):
+		if page=="game" and b.ace.switch_cd<=0: b.toast("Đợi hết động tác để đổi tướng",0.82)
+		return
+	# The walking finger keeps ownership. Release events from the previous
+	# actor must not cast the new actor's skill or release a fresh charge.
+	pressed.clear()
+	shot_starts.clear()
+	aim_pointer=-99
+	aim_skill=""
+	charge_key=0
+	start_ace=b.ace.active
+
 func begin():
 	b=Battle.new()
+	if start_ace: b.ace.active=true
 	clean_input()
 	page="game"
 	new_record=false
@@ -91,7 +118,7 @@ func begin():
 	transitioning=0.24
 	camera_step(0.0,true)
 	if not guide_seen:
-		b.toast("Giữ đánh thường để bắn liên tục • Giữ Skill 1 để tụ lửa",3.4)
+		b.toast("Giữ Skill 1 và 6 để tụ lực  •  Chạm ĐỔI để đổi tướng" if b.ace.active else "Chạm ĐỔI để gọi Ace  •  Giữ Skill 1 để tụ lửa",3.4)
 		guide_seen=true
 		save_settings()
 
@@ -110,7 +137,9 @@ func change(cmd:String):
 			back_to=page
 			page=cmd
 		"return": page=back_to
-		"title": page="title"
+		"title":
+			page="title"
+			b.ace.active=start_ace
 		"sound":
 			audio.enable(not audio.enabled)
 			save_settings()
@@ -165,6 +194,13 @@ func pointer_down(id:int,p:Vector2):
 		return
 	for name in buttons:
 		if buttons[name].has_point(p):
+			if name=="swap":
+				switch_hero()
+				return
+			if name=="hero_pick":
+				start_ace=not start_ace
+				b.ace.active=start_ace
+				return
 			change(name)
 			return
 	if page!="game":
@@ -179,11 +215,14 @@ func pointer_down(id:int,p:Vector2):
 			if key in ["nova","meteor","dash"]:
 				if aim_pointer!=-99:
 					return
+				if b.ace.active and key=="nova" and not b.ace.cast(b,key): return
 				aim_pointer=id
 				aim_skill=key
 				aim_start=p
 				var near=b.nearest(Battle.REACH+360.0,false)
 				aim_world=near.p if near else b.pos+b.face*128.0
+				if b.ace.active:
+					aim_world=b.ace.default_point(b,320 if key=="meteor" else 345)
 				if key=="dash":
 					aim_world=b.pos+b.face*153.0
 				pressed[id]=key
@@ -210,9 +249,12 @@ func drag(id:int,p:Vector2):
 		if p.distance_to(aim_start)>12.0:
 			var world=(p-origin)/zoom
 			var limit=Battle.REACH+360.0 if aim_skill in ["nova","meteor"] else 153.0
+			if b.ace.active and aim_skill!="dash":
+				limit=345.0 if aim_skill=="nova" else 320.0
 			if b.pos.distance_to(world)>limit:
 				world=b.pos+b.pos.direction_to(world)*limit
 			aim_world=world.clamp(Vector2(68,79),Vector2(1276,685))
+			if b.ace.active and aim_skill=="nova": b.ace.cursor=aim_world
 	elif id==stick_id:
 		var d=(p-stick_start)/56.0
 		analog=d.limit_length(1.0) if d.length()>0.105 else Vector2.ZERO
@@ -220,7 +262,11 @@ func drag(id:int,p:Vector2):
 func release(id:int,cancelled:bool=false):
 	if shot_starts.has(id):
 		if pressed.get(id)=="ember":
-			if cancelled:
+			if b.ace.active:
+				if b.action=="fist":
+					if cancelled: b.ace.cancel(b)
+					else: b.ace.released=true
+			elif cancelled:
 				b.cancel_charge()
 			else:
 				b.charge_held=false
@@ -228,7 +274,11 @@ func release(id:int,cancelled:bool=false):
 	pressed.erase(id)
 	if id==aim_pointer:
 		var kind=aim_skill
-		if not cancelled:
+		if b.ace.active and kind=="nova":
+			if b.action=="sun":
+				if cancelled: b.ace.cancel(b)
+				else: b.ace.released=true
+		elif not cancelled:
 			if kind in ["nova","meteor"]:
 				b.cast_world(kind,aim_world)
 			elif kind=="dash":
@@ -244,6 +294,7 @@ func _input(event):
 		var k=event.keycode
 		if not event.pressed:
 			if k==charge_key:
+				if b.ace.active and b.ace.charging(b): b.ace.released=true
 				b.charge_held=false
 				charge_key=0
 			return
@@ -258,6 +309,10 @@ func _input(event):
 				change("return")
 		elif k==KEY_M and page in ["game","map"]:
 			change("map" if page=="game" else "return")
+		elif page=="game" and k in [KEY_C,KEY_TAB]:
+			switch_hero()
+		elif page=="game" and b.ace.active and k in [KEY_L,KEY_6]:
+			if charge_key==0 and b.ace.cast(b,"nova"): charge_key=k
 		elif page=="game" and k in [KEY_F,KEY_1]:
 			if pressed.find_key("ember")==null and charge_key==0 and b.begin_charge():
 				charge_key=k
@@ -368,7 +423,7 @@ func separator(p:Vector2,w:float):
 func cover():
 	var w=maxf(size.x,size.y*16.0/9)
 	var wh=Vector2(w,w*9.0/16)
-	draw_texture_rect(COVER,Rect2(Vector2(size.x-w,(size.y-wh.y)*0.34),wh),false)
+	draw_texture_rect(ACE_COVER if start_ace else COVER,Rect2(Vector2(size.x-w,(size.y-wh.y)*0.34),wh),false)
 	var x=maxf(274,size.x*0.252)
 	aura(Vector2(x,0.46*size.y),725,Color(0.014,0.026,0.09,0.67),1.35)
 	for i in 44:
@@ -386,6 +441,13 @@ func cover():
 	button("help","Hướng dẫn",Vector2(x,y+181),245,51)
 	if best>0:
 		text_at("Kỷ lục    "+fmt(best),Vector2(x,y+238),17,CREAM)
+	var pick=Vector2(size.x-edge-147,size.y-55)
+	frame(Rect2(pick-Vector2(141,36),Vector2(282,72)),Color("111526ed"),GOLD,14,2)
+	if start_ace: AceArt.icon(self,0,pick+Vector2(-100,0),60)
+	else: icon("portrait",pick+Vector2(-100,0),60)
+	text_at("Ace" if start_ace else "Megumin",pick+Vector2(-58,-11),22,GOLD,-1)
+	text_at("Chạm để đổi tướng",pick+Vector2(-58,13),15,CREAM,-1)
+	buttons.hero_pick=Rect2(pick-Vector2(141,36),Vector2(282,72))
 	icon("gear",Vector2(size.x-edge-32,49),57)
 	buttons.options=Rect2(size.x-edge-64,15,66,70)
 
@@ -406,6 +468,10 @@ func hud_meter(p:Vector2,width:float,height:float,ratio:float,a:Color,c:Color,va
 func spell_icon(id:String,p:Vector2,w:float,lit:bool,ready:bool):
 	var data=SLOTS[id]
 	var tint=WHITE if ready else Color("89839c")
+	if b.ace.active and ACE_ICONS.has(id):
+		AceArt.icon(self,ACE_ICONS[id],p,w*0.90,tint)
+		if lit: draw_arc(p,w*0.43,0,TAU,48,BLUE,2.6)
+		return
 	if id=="ward":
 		draw_circle(p,w*0.46,Color("dab477"))
 		draw_circle(p,w*0.43,Color("19375c"))
@@ -429,10 +495,15 @@ func skill(id:String):
 	var data=SLOTS[id]
 	var center=skill_center(id)
 	var w=data[2]
-	var touched=pressed.find_key(id)!=null or (id=="ember" and charge_key!=0)
+	var held_key="nova" if charge_key in [KEY_6,KEY_L] else "ember"
+	var touched=pressed.find_key(id)!=null or (id==held_key and charge_key!=0)
 	var charging=id=="ember" and b.action=="ember" and not b.fired
+	if b.ace.active:
+		charging=b.ace.charging(b) and Battle.Ace.MOVES.get(id,"")==b.action
+	var price=Battle.Ace.COST if b.ace.active else Battle.COST
+	var cooldowns=Battle.Ace.CD if b.ace.active else Battle.COOLDOWN
 	var cd=0.0 if id=="bolt" else b.cooldown.get(id,0.0)
-	var can_pay=charging or b.mp>=Battle.COST.get(id,0)
+	var can_pay=charging or b.mp>=price.get(id,0)
 	var ready=cd<=0 and can_pay
 	var lit=touched or charging or (ready and id=="nova")
 	if ready and id=="nova":
@@ -443,7 +514,7 @@ func skill(id:String):
 	draw_circle(center+Vector2(0,3),r+1,Color(0.02,0.02,0.06,0.49))
 	spell_icon(id,center,w,lit,ready)
 	if charging:
-		draw_arc(center,r+4,-PI/2,-PI/2+TAU*b.charge,52,CREAM,3.6,true)
+		draw_arc(center,r+4,-PI/2,-PI/2+TAU*(b.ace.charge if b.ace.active else b.charge),52,CREAM,3.6,true)
 	if touched and id in ["ember","bolt"]:
 		var dir=b.charge_dir if id=="ember" else b.bolt_dir
 		if dir!=Vector2.ZERO:
@@ -451,10 +522,10 @@ func skill(id:String):
 	if not ready:
 		draw_circle(center,r-2,Color(0.04,0.05,0.13,0.55))
 		if cd>0:
-			draw_arc(center,r-1,-PI*0.5,-PI*0.5+TAU*(1-cd/Battle.COOLDOWN[id]),48,GOLD,3.3)
+			draw_arc(center,r-1,-PI*0.5,-PI*0.5+TAU*(1-cd/cooldowns[id]),48,GOLD,3.3)
 			text_at("%.1f" % cd,center,23,CREAM)
 		else:
-			text_at(str(Battle.COST[id])+" MP",center,16,BLUE)
+			text_at(str(price[id])+" MP",center,16,BLUE)
 	if SKILL_LABELS.has(id) or id=="bolt":
 		var label=SKILL_LABELS.get(id,"Đánh thường")
 		var p=center+Vector2(0,r-1)
@@ -468,8 +539,28 @@ func skill(id:String):
 func hud():
 	var p=Vector2(edge,17)
 	frame(Rect2(p+Vector2(40,1),Vector2(244,87)),Color("0b1021ce"),Color("987347"),11,1.5)
-	icon("portrait",p+Vector2(43,45),92)
-	text_at("Megumin",p+Vector2(98,16),20,CREAM,-1,TITLE,3)
+	if b.ace.active: AceArt.icon(self,0,p+Vector2(43,45),88)
+	else: icon("portrait",p+Vector2(43,45),92)
+	text_at("Ace" if b.ace.active else "Megumin",p+Vector2(98,16),20,CREAM,-1,TITLE,3)
+	var tag=p+Vector2(338,36)
+	var free=b.ace.switch_ok(b)
+	draw_circle(tag,39,INK)
+	draw_arc(tag,39,0,TAU,48,GOLD if free else Color("857765"),2.2)
+	if b.ace.active: icon("portrait",tag,70)
+	else: AceArt.icon(self,0,tag,72)
+	if not free:
+		draw_circle(tag,37,Color("110f259c"))
+		draw_arc(tag,38,-PI/2,-PI/2+TAU*(1-b.ace.switch_cd/0.56),44,BLUE,2.3)
+	frame(Rect2(tag+Vector2(-34,27),Vector2(68,24)),Color("103038"),BLUE if free else GOLD,6,1.5)
+	text_at("ĐỔI",tag+Vector2(0,39),15,CREAM)
+	buttons.swap=Rect2(tag-Vector2(43,43),Vector2(86,98))
+	if b.ace.active:
+		var hot=b.ace.overdrive>0
+		var level=b.ace.overdrive/6 if hot else b.ace.heat/100
+		var col=BLUE if hot else Color("ff883f")
+		frame(Rect2(p+Vector2(96,89),Vector2(178,18)),Color("171321ed"),col,4,1)
+		draw_rect(Rect2(p+Vector2(98,91),Vector2(174*level,14)),fade(col,0.8))
+		text_at("LAM HỎA  %.1fs"%b.ace.overdrive if hot else "NHIỆT  %d%%"%int(b.ace.heat),p+Vector2(185,98),13,WHITE,0,FONT,3)
 	if b.opened:
 		text_at("+25%",p+Vector2(268,17),15,GOLD,1)
 	hud_meter(p+Vector2(97,35),177,17,b.hp/float(Battle.MAX_HP),Color("a31c36"),Color("ee4946"),"%d / %d" % [b.hp,Battle.MAX_HP])
@@ -511,11 +602,16 @@ func hud():
 	for name in SLOTS:
 		if name!="use" or b.interaction()!="":
 			skill(name)
-	if aim_pointer!=-99:
+	if aim_pointer!=-99 and not (b.ace.active and aim_skill=="nova"):
 		var c=Color("ffb749") if aim_skill in ["nova","meteor"] else Color("8eeaff")
 		var screen=origin+aim_world*zoom
 		var caption="THẢ ĐỂ LƯỚT"
-		if aim_skill=="meteor":
+		if b.ace.active and aim_skill=="meteor":
+			caption="THẢ ĐỂ PHƯỢNG GIÁNG"
+			if b.map.blocked(aim_world): screen=origin+b.map.slide(b.pos,aim_world-b.pos)*zoom
+			AceArt.mark(self,screen,Battle.Ace.DIVE_RADIUS*zoom,0.22,0.9)
+			AceArt.effect(self,5,2,screen-Vector2(0,29),118,0.89)
+		elif aim_skill=="meteor":
 			caption="THẢ ĐỂ GỌI MƯA THIÊN THẠCH"
 			for i in 6:
 				var point=origin+b.mark_position(aim_world,i)*zoom
@@ -531,7 +627,8 @@ func hud():
 				magic(10,4,screen,228*zoom,0.58)
 			else:
 				draw_dashed_line(origin+b.pos*zoom,screen,Color(c,0.72),2.5,9)
-				icon("flash",screen,42,c)
+				if b.ace.active: AceArt.icon(self,3,screen,41)
+				else: icon("flash",screen,42,c)
 		text_at(caption,Vector2(size.x*0.5,size.y-98-pad),17,c,0,FONT,3)
 	if b.notice_t>0:
 		var hero_y=origin.y+b.pos.y*zoom
@@ -577,7 +674,7 @@ func modal():
 		return
 	if page=="help":
 		panel(c,Vector2(770,571))
-		text_at("Sổ tay pháp sư",c-Vector2(0,231),36,GOLD,0,TITLE)
+		text_at("Ace  •  Quyền sư lửa" if b.ace.active else "Sổ tay pháp sư",c-Vector2(0,231),36,GOLD,0,TITLE)
 		separator(c-Vector2(0,192),195)
 		var help = [
 			["joystick","Di chuyển","Kéo bên trái hoặc dùng WASD. Hạ 5 quái, đánh bại hộ vệ rồi nhặt lõi."],
@@ -590,6 +687,7 @@ func modal():
 			["nova","Skill 6 · Explosion · L","Kéo chọn tâm của một vụ nổ lớn. Sau đó nhân vật kiệt sức. 72 MP."],
 			["meteor","Skill 7 · Mưa thiên thạch · U","Kéo chọn vùng mưa. Mỗi vòng đỏ báo trước một điểm rơi. 50 MP."]
 		]
+		if b.ace.active: help=ACE_HELP
 		for i in help.size():
 			var q=c+Vector2(-329,-164+i*44)
 			if i==0:
@@ -598,7 +696,9 @@ func modal():
 				spell_icon(help[i][0],q,41,false,true)
 			text_at(help[i][1],q+Vector2(36,-9),16,GOLD,-1)
 			text_at(help[i][2],q+Vector2(36,10),15,CREAM,-1)
-		button("return","Đã hiểu",c+Vector2(0,242),212,48,true)
+		if b.ace.active:
+			text_at("Đốt địch để tích nhiệt. Đầy thanh sẽ vào Lam hỏa trong 6 giây, tăng 25% sát thương.",c+Vector2(0,205),14,BLUE)
+		button("return","Đã hiểu",c+Vector2(0,248),212,44,true)
 		return
 	panel(c,Vector2(488,487))
 	var heading={"pause":"Tạm dừng","options":"Cài đặt","won":"Chiến thắng","lost":"Thất bại"}[page]
@@ -620,6 +720,8 @@ func modal():
 		var won=page=="won"
 		if won:
 			icon("core",c-Vector2(0,74),69)
+		elif b.ace.active:
+			AceArt.icon(self,0,c-Vector2(0,74),73)
 		else:
 			icon("portrait",c-Vector2(0,74),73)
 		text_at(("Kỷ lục mới!" if new_record else "Đã thu hồi Lõi thạch anh") if won else "Hãy né khi vòng đỏ sắp khép kín",c-Vector2(0,9),20,BLUE if won else CREAM)
@@ -631,7 +733,8 @@ func _draw():
 	buttons.clear()
 	if size.y>size.x*1.12:
 		draw_rect(Rect2(Vector2.ZERO,size),INK)
-		icon("portrait",size/2-Vector2(0,87),128)
+		if b.ace.active: AceArt.icon(self,0,size/2-Vector2(0,87),128)
+		else: icon("portrait",size/2-Vector2(0,87),128)
 		text_at("Xoay ngang điện thoại để chơi",size/2+Vector2(0,36),34,GOLD)
 		return
 	if page=="title" or (page in ["options","help"] and back_to=="title"):
