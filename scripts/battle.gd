@@ -129,8 +129,8 @@ func sparks(p:Vector2,count:int,col:Color,power:float=72.0):
 		var v = Vector2.RIGHT.rotated(rng.randf()*TAU)*rng.randf_range(power*0.2,power)
 		fx("spark",p,rng.randf_range(0.18,0.49),rng.randf_range(0.9,2.4),col,v)
 
-func number(p:Vector2,value:String,c:Color,big:bool=false):
-	numbers.append({"p":p+Vector2(rng.randf_range(-5,5),-6),"time":0.0,"text":value,"tint":c,"big":big})
+func number(p:Vector2,value:String,c:Color,big:bool=false,sidebar:bool=false):
+	numbers.append({"p":p+Vector2(rng.randf_range(-5,5),-6),"time":0.0,"text":value,"tint":c,"big":big,"sidebar":sidebar})
 
 func focus_point() -> Vector2:
 	if not heart.is_zero_approx():
@@ -302,7 +302,8 @@ func shoot(key:String):
 	var speed=lerpf(360.0,475.0,charge) if orb else (303.0 if power else 412.0)
 	var energy=charge if orb else 0.0
 	shots.append({"p":pos+face*9,"v":face*speed,"power":power,"age":0.0,
-		"remaining":ORB_RANGE if orb else REACH+32,"locked":target,"orb":orb,"energy":energy})
+		"remaining":ORB_RANGE if orb else REACH+32,"locked":target,"orb":orb,"energy":energy,
+		"direction":face,"step":anim if velocity.length_squared()>1 else -1.0})
 	if orb:
 		release_time=elapsed
 		cooldown.ember=COOLDOWN.ember
@@ -680,7 +681,9 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 			if action=="dash":
 				anim+=distance/153.0*3.0
 			else:
-				anim+=distance/7.5
+				# Reverse the cycle when backing away with the staff aimed.
+				var step=distance/7.5
+				anim=fposmod(anim+(-step if velocity.dot(face)<0 else step),8.0)
 			if action=="run" and trail<=0:
 				fx("dust",pos,0.30,3.2,Color("f0d296"),-face*16.0+Vector2(0,-7))
 				trail=0.19
@@ -847,7 +850,7 @@ func arc():
 	sparks(center,19,Color("ffca72"),133.0)
 	shake=maxf(shake,2.1)
 	if count>0:
-		number(center-Vector2(0,72),"HỎA LIÊN",Color("fff0b1"),true)
+		number(center,"HỎA LIÊN",Color("fff0b1"),true,true)
 
 func raise_ward():
 	if cooldown.ward>0 or mp<COST.ward:

@@ -4,9 +4,7 @@ const Forest = preload("res://scripts/forest.gd")
 const LAND = preload("res://assets/forest.png")
 const COVER = preload("res://assets/cover.png")
 const ATLAS = preload("res://assets/interface.png")
-const HERO = preload("res://assets/mage.png")
-const MOVE = preload("res://assets/hero_movement.png")
-const NORTH = preload("res://assets/north.png")
+const Art = preload("res://scripts/art.gd")
 const BEAST = preload("res://assets/beasts.png")
 const MAGIC = preload("res://assets/magic.png")
 const FONT = preload("res://assets/Inter_700Bold.ttf")
@@ -203,165 +201,126 @@ func hero_row(dir:Vector2) -> int:
 		return 1 if dir.x>0 else 3
 	return 0 if dir.y>=0 else 2
 
-# Local knee, ankle and boot angle for one leg. Phase 0 is ground contact.
-# The other leg is half a stride ahead, including while firing on the move.
-const KNEE = [Vector2(-11,12),Vector2(-6,14),Vector2(6,14),Vector2(11,12),
-	Vector2(5,13),Vector2(-7,12),Vector2(-15,7),Vector2(-16,6)]
-const ANKLE = [Vector2(-20,26),Vector2(-2,25),Vector2(15,25),Vector2(25,18),
-	Vector2(19,11),Vector2(8,13),Vector2(-7,18),Vector2(-20,21)]
-const TOE = [0.13,0.0,-0.34,-1.08,-1.20,-0.90,-0.39,0.16]
-const STEP_LIFT = [0.0,-1.0,0.0,1.7]
-const ARM_SWING = [1,2,3,4,5,3,1,0]
+# A spell has a wind-up, a contact pose and a recovery. Release follows
+# the combat clock, even if the player holds a full charge for a long time.
+const CHARGE_LEAN=1.85
 
-func stride_leg(hip:Vector2,k:int,near_leg:bool,scale_xy:Vector2):
-	var knee=KNEE[k]
-	var ankle=ANKLE[k]
-	var outline=Color("211221")
-	var cloth=Color("d1bec0") if near_leg else Color("322534")
-	var foot=Color("995234") if near_leg else Color("6a3729")
-	var bend=PackedVector2Array([Vector2.ZERO,knee,ankle])
-	draw_set_transform(hip,0,scale_xy)
-	draw_polyline(bend,outline,12.0)
-	draw_circle(knee,6,outline)
-	draw_polyline(bend,cloth,8.8)
-	draw_circle(knee,4.4,cloth)
-	if near_leg:
-		var side=knee.direction_to(ankle).orthogonal()*4.0
-		for f in [0.0,0.37,0.72]:
-			var at=knee.lerp(ankle,f)
-			draw_line(at-side,at+side,Color("997e87"),1.5)
-	draw_set_transform(hip+ankle*scale_xy,TOE[k]*signf(scale_xy.x),scale_xy)
-	draw_line(Vector2(0,-4),Vector2(0,3),outline,12.5)
-	draw_line(Vector2(-10,3),Vector2(5,3),outline,8)
-	draw_line(Vector2(0,-4),Vector2(0,3),foot,9.2)
-	draw_line(Vector2(-9,2),Vector2(4,2),foot,5.8)
-	draw_line(Vector2(-5,-3),Vector2(5,-3),Color("bd7142") if near_leg else Color("80422c"),2)
+func charge_pose(d:int,energy:float) -> int:
+	var sec=energy*Battle.CHARGE_TIME
+	return Art.PROJECTILE[d][0 if sec<0.08 else 1 if sec<0.24 else 2]
 
-func paint_stride(d:int,i:int,j:int,tint:Color,offset:Vector2):
-	var k=int(b.anim)%8
-	var facing=-1.0 if d==1 else 1.0
-	var lift=STEP_LIFT[k%4]
-	var hip=(origin+(b.pos-Vector2(0,13+lift))*zoom).round()
-	var scale_xy=Vector2(facing,1)*zoom*0.41
-	# Compose in sprite pixels around the hip instead of scaling the full
-	# character between poses. The cape and casting arm come from the atlas.
-	for side in 2:
-		var phase=(k+4)%8 if side==0 else k
-		stride_leg(hip,phase,side==1,scale_xy)
-	draw_set_transform(hip+offset*zoom,0,scale_xy)
-	draw_texture_rect_region(HERO,Rect2(-63,-107,126,111),Rect2(128*i+1,144*j+1,126,111),tint)
-	world_transform()
+func shot_age() -> float:
+	var trigger=b.release_time if b.action=="ember" else 0.32 if b.action=="fire" else 0.17
+	return b.elapsed-trigger
+
+func shot_pose(d:int) -> int:
+	var seq=Art.PROJECTILE[d]
+	if b.fired:
+		var after=shot_age()
+		return seq[3] if after<0.15 else seq[2] if after<0.22 else seq[0]
+	if b.action=="fire":
+		return [5,13,10,13][d] if b.elapsed>0.11 else seq[1]
+	if b.action=="ember":
+		return charge_pose(d,b.charge)
+	return seq[1] if b.elapsed<0.09 else seq[2]
+
+func shot_offset() -> Vector2:
+	var recoil=0.0
+	if b.fired:
+		recoil=(5.5 if b.action=="ember" else 2.6)*(1.0-smoothstep(0.0,0.21,shot_age()))
+	elif b.action=="ember":
+		recoil=b.charge*CHARGE_LEAN
+	return -b.face*recoil
+
+func orb_origin(dir:Vector2,step:float,energy:float) -> Vector2:
+	var d=hero_row(dir)
+	var tip=Art.running_tip(d,step) if step>=0 else Art.tip(charge_pose(d,energy),d)
+	return tip+dir*(6+energy*(11-CHARGE_LEAN))
+
+func charge_center() -> Vector2:
+	return b.pos+orb_origin(b.face,b.anim if b.velocity.length_squared()>1 else -1.0,b.charge)
+
+func paint_shot_pose(d:int,color:Color):
+	var p=b.pos+shot_offset()
+	var walking=b.velocity.length_squared()>1
+	var id=shot_pose(d)
+	if b.action=="ember" and not b.fired:
+		color*=Color(1.0+0.35*b.charge,1.0+0.12*b.charge,1)
+	if walking:
+		if b.action=="bolt" and (b.elapsed<0.055 or b.elapsed>0.36):
+			Art.run(self,d,b.anim,p,color)
+			return
+		Art.firing(self,d,b.anim,p,color)
+	else:
+		Art.pose(self,id,p,d,color)
+	if b.action=="ember" and not b.fired:
+		return
+	var tip=p+(Art.running_tip(d,b.anim) if walking else Art.tip(id,d))
+	var power=b.action=="fire"
+	var windup=clampf(b.elapsed/(0.32 if power else 0.17),0,1)
+	if not b.fired:
+		aura(tip,(31 if power else 17)*windup,Color(1,0.52,0.06,0.93))
+		if power:
+			Art.flame(self,2,int(b.ticks*15)%4,tip,14*windup)
+	elif shot_age()<0.10:
+		aura(tip,28,Color(1,0.77,0.27,0.92))
 
 func paint_hero():
-	var d = hero_row(b.face)
-	# Avoid the two edge frames: the generated sheet has stray pixels there.
-	var idle_cycle = [1,2,3,4,5,6,5,4,3,2]
-	var i = idle_cycle[int(b.ticks*3.0)%idle_cycle.size()]
-	var j = d
-	var tex=HERO
-	var cells = Vector2(128,144)
-	var flip=false
-	var p = b.pos
-	var height=58.0
-	var width=52.0
+	var d=hero_row(b.face)
 	var color=WHITE
-	var bounce = sin(b.ticks*2.2)*0.85
-	var seq = [0,2,3,1][d]
+	var s=b.elapsed
+	var p=b.pos
 	if b.invincible>0 and b.action not in ["nova","meteor","dead","dash"]:
 		color=Color(1.3,1.23,1.2,0.7+0.28*cos(b.ticks*42))
 	match b.action:
-		"run","dash":
-			var f = int(b.anim)%8
-			tex=MOVE
-			cells=Vector2(128,144)
-			j=d
-			i=f
-			bounce=absf(sin(b.anim*TAU/8.0))*2.0
-			if d in [1,3]:
-				if b.action=="run":
-					paint_stride(d,ARM_SWING[f],4,color,Vector2.ZERO)
-					return
-				# Leave the legs extended in the air during a dash.
-				i=2
-			elif d==0:
-				tex=BEAST
-				cells=Vector2(128,120)
-				j=0
-			elif d==2:
-				tex=NORTH
-				cells=Vector2(288,144)
-				var k=int(b.anim/2.0)%4
-				i=k%2
-				j=k/2
-				width=116
-			if b.action=="dash":
-				bounce+=3
-				color=Color(1.4,1.55,1.62,0.84)
 		"idle":
-			tex=MOVE
-			bounce=0
-			# A slow breath anchored at the feet, with embers at the staff tip.
-			height+=0.90*sin(b.ticks*2.6)
-			j=d+4
-			var tip=b.pos+[Vector2(-14,-36),Vector2(14,-35),Vector2(14,-36),Vector2(-14,-35)][d]
-			aura(tip,11+sin(b.ticks*4.0)*3,Color(1,0.53,0.06,0.37))
+			if b.shield_time>4.36:
+				var cast=4.8-b.shield_time
+				var id=5 if cast<0.18 else 4
+				Art.pose(self,id,p,0,Color(1,1.36,1.55))
+				aura(p+Art.tip(id,0),32,Color(0.43,0.93,1.0,0.92))
+				return
+			Art.rest(self,d,b.ticks,p,color)
+			var tip=p+[Vector2(-12,-32),Vector2(9,-29),Vector2(12,-31),Vector2(-9,-29)][d]
+			aura(tip,13+sin(b.ticks*4.0)*3,Color(1,0.53,0.06,0.43))
 			var wispy=fposmod(b.ticks*0.7,1.0)
 			diamond(tip+Vector2(2*sin(5*wispy),-17*wispy),1.12,fade(GOLD,sin(wispy*PI)))
-		"bolt","fire","arc":
-			j=d+(5 if b.action=="bolt" else 9)
-			var cadence={"bolt":0.053,"fire":0.079,"arc":0.058}[b.action]
-			i=mini(7,int(b.elapsed/cadence))
-			if d==3 and i==7:
-				i=6
-			if b.action=="arc":
-				p+=b.face*sin(b.elapsed/0.42*PI)*4.0
-			elif b.fired:
-				p-=b.face*maxf(0.0,1.0-(b.elapsed-(0.17 if b.action=="bolt" else 0.32))*6.0)*2.7
-		"ember":
-			j=d+9
-			if not b.fired:
-				i=mini(3,int(b.elapsed*11))
-				bounce=-1.6*b.charge+sin(b.ticks*8.0)*0.55
-				p-=b.face*2.3*b.charge
-				color=Color(1.0+0.38*b.charge,1.0+0.1*b.charge,1)
-			else:
-				var recovery=(b.elapsed-b.release_time)/0.28
-				i=mini(6,4+int(recovery*3))
-				p-=b.face*(1.0-recovery)*(2+4*b.charge)
-				bounce=sin(PI*recovery)*2.2
+		"run":
+			Art.run(self,d,b.anim,p,color)
+		"dash":
+			Art.dash(self,d,p-Vector2(0,3*sin(PI*s/0.18)),Color(1.4,1.48,1.6,0.92))
+		"bolt","fire","ember":
+			paint_shot_pose(d,color)
+		"arc":
+			var id=Art.LIFT[d] if s<0.08 else Art.HIGH[d] if not b.fired else Art.SLAM[d]
+			var lift=sin(PI*clampf(s/0.24,0,1))*7
+			p+=b.face*sin(s/0.42*PI)*4.0-Vector2(0,lift)
+			Art.pose(self,id,p,d,color)
+			aura(p+Art.tip(id,d),22 if b.fired else 14,Color("ff8824cc"))
 		"nova":
-			j=d+9
-			i=mini(3,int(b.elapsed*6)) if not b.fired else mini(6,4+int((b.elapsed-1.33)*9))
-			bounce=clampf(b.elapsed*4,0,4)
-			color=Color(1.35,1.12,1.04)
+			# Draw in power, spring up and drive the staff into the ground.
+			var id=5 if s<0.38 else 6 if s<0.73 else 13
+			var height=13*smoothstep(0.60,1.11,s)*(1.0-smoothstep(1.21,1.33,s))
+			if b.fired:
+				id=14 if s<1.53 else 15
+			Art.pose(self,id,p-Vector2(0,height),d,Color(1.35,1.12,1.04))
 		"meteor":
-			j=9 if d!=2 else 11
-			i=mini(3,int(b.elapsed*10.0)) if not b.fired else mini(5,4+int((b.elapsed-Battle.RAIN_WINDUP)*4))
-			bounce=sin(PI*clampf(b.elapsed/0.91,0,1))*7
-			color=Color(1.3,1.08,1.0)
-		"hit":
-			j=13+seq
-			i=mini(3,int(b.elapsed/0.075))
-			if j==16 and i==3:
-				i=2
-			width=67
-		"fall","dead":
-			j=17+seq
-			i=mini(7,int(b.elapsed/0.11))
-			if i==7:
-				i=6+int(b.elapsed*3.2)%2
-			bounce=0
-		"rise":
-			j=21+seq
-			i=mini(5,int(b.elapsed/0.105))
-			if j==24 and i==5:
-				i=4
-			bounce=0
-	if b.action in ["bolt","fire","ember"] and absf(b.velocity.x)>12 and d in [1,3]:
-		paint_stride(d,mini(i,6),8 if b.action=="bolt" else 12,color,p-b.pos)
-		return
-	p.y-=height*0.5+bounce-2
-	cut(tex,i,j,cells,p,Vector2(width,height),color,flip)
+			# Open the arms to cast skyward. Unlike Explosion there is no slam.
+			var id=5 if s<0.11 else 6 if s<Battle.RAIN_WINDUP or s>0.79 else 7
+			if d==2:
+				id=8 if s<0.11 else 9 if s<Battle.RAIN_WINDUP else 10 if s<0.79 else 11
+			p.y-=sin(PI*clampf(s/0.91,0,1))*7
+			Art.pose(self,id,p,d,Color(1.23,1.10,1.02))
+			aura(p+Art.tip(id,d),26,Color("ffb239c2"))
+		"hit","fall","dead","rise":
+			Art.recovery(self,d,p,b.action,s,color)
+			if b.action=="hit" and s<0.18:
+				magic(12,3+int(s*22),p-Vector2(0,25),31,1.0-s/0.18)
+			elif b.action=="fall" and s>0.44:
+				for k in 2:
+					var u=fposmod((s-0.44)*1.5+0.5*k,1)
+					var at=p+Vector2((13 if d==1 else -13 if d==3 else 0)+u*4,-22-u*17)
+					ellipse(at,1+u*1.8,1+u*2,fade(CREAM,0.78*(1-u)))
 
 func paint_enemy(e:Dictionary):
 	var k:int=e.kind
@@ -500,7 +459,7 @@ func special(f:Dictionary):
 	match f.name:
 		"ghost":
 			var d=hero_row(f.v)
-			cut(HERO,0,d,Vector2(128,144),p-Vector2(0,26),Vector2(52,58),fade(f.tint,0.52*(1-q)))
+			Art.dash(self,d,p,fade(f.tint,0.48*(1-q)))
 		"spark","dust":
 			p+=f.v*f.time*(1.0-q*0.52)
 			if f.name=="spark":
@@ -527,15 +486,15 @@ func special(f:Dictionary):
 		"fan_burst":
 			if f.time>=f.v.x:
 				var a=(f.time-f.v.x)/0.40
-				magic(2,2+int(a*6),p-Vector2(0,13),w,1-0.3*a)
+				aura(p,w,fade(Color("ff8823"),(1-a)*0.66),0.5)
+				Art.flame(self,3,int(a*4),p,w*0.90,fade(WHITE,1.0-smoothstep(0.65,1.0,a)))
 		"falling_hit":
 			var radius=(0.24+0.76*(1.0-pow(1-q,3)))*Battle.MARK_RADIUS
 			draw_arc(p,radius,0,TAU,44,fade(Color("ff421e"),1.0-q*q),2.6)
 			draw_arc(p,radius-2,0,TAU,44,fade(Color("ffe598"),1.0-q),1.4)
 			aura(p,w*1.42,Color(1,0.43,0.05,0.82*(1-q)))
-			magic(4,mini(6,1+int(q*6)),p-Vector2(0,5),w*0.89,1.0)
-			if q<0.5:
-				magic(2,2+int(q*5),p-Vector2(0,6),w*0.84,1.0-q)
+			var bloom=0.56+0.44*smoothstep(0.0,0.48,q)
+			Art.flame(self,1,int(q*4),p-Vector2(0,6+q*7),w*bloom,fade(WHITE,1.0-smoothstep(0.61,1.0,q)))
 		"crater":
 			magic(14,4+mini(2,int(5*q)),p,w,minf(0.83,(1-q)*2.6),0.67)
 		"ward":
@@ -547,20 +506,28 @@ func special(f:Dictionary):
 				aura(p,w*1.45,fade(f.tint,0.52*(1-q)))
 			draw_arc(p,(0.32+q*0.68)*w*0.5,0,TAU,48,fade(f.tint,1-q),2.6*(1-q)+0.4)
 
-func fire_stone(p:Vector2,angle:float,w:float,scale_factor:float,frame:int):
-	# Anchor the rock (rather than the middle of its tail) to the landing.
-	draw_set_transform(p,angle,Vector2.ONE*scale_factor)
-	aura(Vector2.ZERO,w*1.4,Color(1.0,0.43,0.07,0.45))
-	magic(0,frame,Vector2(-w*0.29,0),w,1.0,0.67)
-	var r=w*0.16
-	draw_circle(Vector2.ZERO,r,Color("39171d"))
-	draw_circle(Vector2(-0.08*r,0),r*0.84,Color("ac3415"))
-	draw_circle(Vector2(0.12*r,0.14*r),r*0.69,Color("4a1c1e"))
-	var seam=PackedVector2Array([Vector2(-0.8*r,0.19*r),Vector2(-0.28*r,0.35*r),
-		Vector2(-0.09*r,-0.15*r),Vector2(0.27*r,-0.32*r),Vector2(0.4*r,-0.76*r)])
-	draw_polyline(seam,Color("ff7023"),r*0.25)
-	draw_line(seam[1],seam[2],Color("ffe06b"),r*0.15)
-	draw_circle(Vector2(0.43*r,0.4*r),r*0.14,Color("ffb22b"))
+func fire_stone(p:Vector2,angle:float,w:float,scale_factor:float,frame:int,tint:Color=WHITE):
+	draw_set_transform(p,angle-PI*0.5,Vector2.ONE*scale_factor)
+	aura(Vector2.ZERO,w*1.1,Color(1.0,0.43,0.07,0.45))
+	Art.flame(self,0,frame,Vector2.ZERO,w,tint)
+
+# Interpolate from the actual gem to the simulated path, including when
+# shooting backward. Store the launch direction before homing changes it.
+func bullet_position(bullet:Dictionary) -> Vector2:
+	var p=bullet.p-Vector2(0,16)
+	if bullet.age>=0.115:
+		return p
+	var dir:Vector2=bullet.direction
+	var d=hero_row(dir)
+	var tip:Vector2
+	if bullet.orb:
+		tip=orb_origin(dir,bullet.step,bullet.energy)
+	elif bullet.step>=0:
+		tip=Art.running_tip(d,bullet.step)
+	else:
+		tip=Art.tip(Art.PROJECTILE[d][3],d)
+	var offset=tip-dir*9+Vector2(0,16)
+	return p+offset*(1.0-smoothstep(0.0,0.115,bullet.age))
 
 func projectiles():
 	for m in b.meteors:
@@ -571,7 +538,7 @@ func projectiles():
 		var pos:Vector2=m.p+v*(1.0-0.54*q-0.46*q*q)
 		if pos.y*zoom+origin.y< -20:
 			continue
-		fire_stone(origin+pos*zoom,(-v).angle(),58*m.scale,zoom,5+int(q*18)%3)
+		fire_stone(origin+pos*zoom,(-v).angle(),71*m.scale,zoom,int(q*10)%4)
 		world_transform()
 		for k in 3:
 			var step=fposmod(b.ticks*4+k*0.33,1.0)
@@ -579,11 +546,10 @@ func projectiles():
 			diamond(c,1.8-step,fade(GOLD,1.0-step))
 	if b.action=="ember" and not b.fired:
 		var q=b.charge
-		var center=b.pos+b.face*(20+q*11)-Vector2(0,28)
-		var width=18+q*33+sin(b.ticks*10.0)*1.8
+		var center=charge_center()
+		var width=13+q*29+sin(b.ticks*10.0)*1.3
 		aura(center,width*2.55,Color(1,0.36,0.04,0.67))
-		magic(7,3+int(b.ticks*14)%5,center,width,1.0,1.0)
-		draw_circle(center,2+q*4,Color("fff5a2"))
+		Art.flame(self,2,int(b.ticks*14)%4,center,width)
 		for i in 11:
 			var u=fposmod(i*0.382+b.ticks*1.65,1.0)
 			var angle=i*2.4+b.ticks*2.2+u
@@ -597,16 +563,14 @@ func projectiles():
 			diamond(point,2.4,fade(GOLD,1-q*q))
 			aura(point,17,Color(1,0.27,0.1,0.58*(1-q)))
 	for bullet in b.shots:
-		var p=bullet.p-Vector2(0,16)
+		var p=bullet_position(bullet)
 		if bullet.orb:
 			var q=bullet.energy
-			var a=clampf(bullet.age/0.11,0,1)
-			p+=(bullet.v.normalized()*(11+q*11)-Vector2(0,12))*(1-a)
-			var width=47+q*47
+			var width=32+q*55
 			aura(p,width*1.7,Color(1,0.33,0.04,0.64))
 			draw_set_transform(origin+p*zoom,bullet.v.angle(),Vector2(zoom,zoom))
 			magic(0,5+int(bullet.age*22)%3,-Vector2(width*0.27,0),width,1.0,0.85)
-			magic(7,4+int(bullet.age*15)%4,Vector2.ZERO,width*0.48,1.0,1.0)
+			Art.flame(self,2,int(bullet.age*15)%4,Vector2.ZERO,width*0.49)
 		else:
 			var w=61 if bullet.power else 34
 			aura(p,w*1.85,Color(1,0.33,0.05,0.39))
@@ -633,7 +597,17 @@ func world_ui():
 			text_at("!",p-Vector2(0,22),25,Color("ffcb4e"))
 	for n in b.numbers:
 		var q=n.time/0.86
-		var p=origin+zoom*n.p-Vector2(0,54*(1-pow(1-q,3)))
+		var rise=1.0-pow(1-q,3)
+		if n.sidebar:
+			text_at(n.text,Vector2(edge+14,239-17*rise),21,fade(n.tint,minf(1,(1-q)*4)),-1,FONT,4)
+			continue
+		var p=origin+zoom*n.p
+		# Shorten the float when a damage number approaches the boss HUD.
+		if b.boss and b.boss.hp>0 and absf(p.x-size.x*0.5)<222:
+			p.y=maxf(p.y,112)
+			p.y-=minf(54.0,p.y-107.0)*rise
+		else:
+			p.y-=54*rise
 		var s=(33 if n.big else 23)*(1+0.21*sin(minf(q*12,PI)))
 		text_at(n.text,p,int(s),fade(n.tint,minf(1,(1-q)*4)),0,FONT,6)
 	if b.action in ["fall","rise"] or (b.action in ["ember","meteor","nova"] and not b.fired):

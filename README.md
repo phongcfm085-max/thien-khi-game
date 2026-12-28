@@ -1,6 +1,6 @@
 # Hồng Liên · Rừng Cổ Ngữ
 
-Bản chơi thử 0.2.0 của game hành động 2D, làm bằng Godot 4.8 và GDScript. Game có một màn rừng, giao diện tiếng Việt, điều khiển cảm ứng ngang và bàn phím. Game chạy ngoại tuyến.
+Bản chơi thử 0.3.0 của game hành động 2D, làm bằng Godot 4.8 và GDScript. Game có một màn rừng, giao diện tiếng Việt, điều khiển cảm ứng ngang và bàn phím. Game chạy ngoại tuyến.
 
 ## Chơi thử
 
@@ -44,13 +44,27 @@ Nếu tự xuất APK, hãy dùng khóa riêng của bạn để ký trước kh
 | scripts/main.gd | Điều khiển nhiều ngón, menu, bản đồ, giao diện, lưu kỷ lục |
 | scripts/battle.gd | Tốc độ di chuyển, mana, hồi chiêu, sát thương, quái, boss, điều kiện thắng thua |
 | scripts/forest.gd | Va chạm, cầu thang, bờ hồ, đường đi A*, vị trí quái và vật thể |
+| scripts/art.gd | Tọa độ chân, đầu gậy, nhịp bước và điểm rơi trong từng khung hình |
 | scripts/view.gd | Camera, thứ tự lớp, hoạt ảnh, ánh sáng, mưa, hiệu ứng phép |
 | scripts/audio.gd | Nhạc nền và âm thanh tổng hợp của đòn đánh, né, nhặt đồ |
 | assets/regions.json | Tọa độ vùng ảnh giao diện và đạo cụ trong interface.png |
 
 Nền rừng dùng tranh gốc tỉ lệ 2 pixel ảnh cho mỗi đơn vị thế giới. Vùng va chạm bám theo địa hình vẽ sẵn của bản đồ 1344 × 756. Bản phác thảo 40 × 22 ô là mốc bố cục. Tọa độ đã được căn theo hình cột đá, mặt nước và cầu thang thật.
 
-Các ảnh dùng trong game đã được đóng thành bộ sprite. Trong mage.png, hàng 0–3 là tư thế chờ, hàng 4 cung cấp tư thế thân trên khi chạy ngang, 5–8 là bắn, 9–12 là tung phép, 13–16 là trúng đòn, 17–20 là ngã và 21–24 là hồi phục. Chân khi chạy ngang có tám tư thế, đặt theo quãng đường di chuyển. Khi vừa chạy ngang vừa bắn, phần thân trên chuyển sang tư thế tung phép. Chạy về trước dùng hàng đầu của beasts.png, chạy về sau dùng bốn khung mới trong north.png. Phần lớn hiệu ứng phép nằm trong magic.png. Thứ tự hướng được chọn theo nội dung ảnh.
+### Chuyển động và hiệu ứng
+
+Bản Hỏa Vũ có 84 khung hình mới. Khi thay ảnh, giữ bố cục bốn cột và tỉ lệ nhập ảnh 1/2 trong Godot. Tọa độ trong `scripts/art.gd` tính theo pixel ảnh gốc. Các hình quay sang trái dùng lại khung nhìn ngang đã lật.
+
+| Bộ ảnh | Khung | Nội dung |
+| --- | ---: | --- |
+| rest.png | 12 | Nhịp thở, chống tay, chớp mắt và chỉnh mũ |
+| stride.png | 12 | Bước chạy ngang, về phía trước và phía sau |
+| firing.png | 12 | Chạy khi ngắm, bắn và tụ lửa |
+| spell_poses.png | 16 | Giơ gậy, tụ lực, phóng phép, lướt và đập gậy |
+| recover.png | 16 | Trúng đòn, kiệt sức và đứng dậy |
+| flames.png | 16 | Đuôi thiên thạch, va đất, cầu lửa xoáy và lửa trồi lên |
+
+Nhịp chân thay đổi theo quãng đường di chuyển và đảo chiều khi vừa ngắm vừa lùi. Đạn rời đầu gậy rồi hòa vào quỹ đạo va chạm trong 0,115 giây. Vị trí viên đá lúc chạm đất trùng với tâm vòng báo đỏ. Các ảnh cũ `mage.png`, `hero_movement.png` và `north.png` vẫn nằm trong dự án để đối chiếu và được loại khỏi gói xuất.
 
 ## Kiểm thử
 
@@ -60,17 +74,18 @@ Từ thư mục chứa project.godot, chạy lần lượt với Godot 4.8 trên
 godot --headless --path . --import
 godot --headless --path . --script res://tests/checks.gd
 godot --headless --path . --script res://tests/touch.gd
+godot --headless --path . --script res://tests/art.gd
 godot --headless --path . --script res://tests/playthrough.gd
 godot --headless --fixed-fps 30 --path . --script res://tests/showcase.gd
 ```
 
-Hai bộ đầu kiểm tra 62 tình huống gameplay và 26 thao tác cảm ứng, bàn phím. Hai bộ sau chơi hết màn. Để quay lại lượt dùng mưa thiên thạch, tụ lửa và Explosion, chạy lệnh sau từ thư mục dự án.
+Hai bộ đầu kiểm tra 62 tình huống chiến đấu và 26 thao tác cảm ứng, bàn phím. Bộ art.gd kiểm tra 84 ô ảnh, các điểm neo và 36 tình huống thả Skill 1 ở bốn hướng. Hai bộ cuối chơi hết màn. Lượt showcase yêu cầu đánh thường và đủ bảy kỹ năng. Để quay lại lượt này, chạy lệnh sau từ thư mục dự án.
 
 ```sh
 godot --path . --fixed-fps 30 --write-movie ../showcase.avi --script res://tests/showcase.gd
 ```
 
-Bản xuất loại bỏ thư mục kiểm thử và tranh tham khảo. Gói thử **Hồng Liên • Mưa Lửa** dùng mã `org.jat.honglien.ember` để cài song song với bản chính. Hai ứng dụng lưu kỷ lục riêng. Khi xuất lại gói thử, đổi mã gói và tên ứng dụng trong bản sao của cấu hình Android trước khi ký.
+Bản xuất loại bỏ thư mục kiểm thử và tranh tham khảo. Gói thử **Hồng Liên • Hỏa Vũ** dùng mã `org.jat.honglien.hoavu` để cài song song với bản chính và Mưa Lửa. Mỗi ứng dụng lưu kỷ lục riêng. Khi xuất lại gói thử, đổi mã gói và tên ứng dụng trong bản sao của cấu hình Android trước khi ký.
 
 ## Tư liệu
 

@@ -418,15 +418,12 @@ func spell_icon(id:String,p:Vector2,w:float,lit:bool,ready:bool):
 	if id=="meteor":
 		for i in 3:
 			var offset=[Vector2(-0.14,0.05),Vector2(0.125,0.025),Vector2(-0.015,0.18)][i]
-			fire_stone(p+offset*w,1.93,w*(0.44 if i==2 else 0.32),1,6)
+			fire_stone(p+offset*w,1.93,w*(0.45 if i==2 else 0.32),1,i,tint)
 		screen_transform()
 	elif id=="ember":
-		magic(7,5,p,w*0.66,1.0,0.96,tint)
-		draw_circle(p,w*0.081,CREAM)
+		Art.flame(self,2,1,p,w*0.60,tint)
 	else:
-		for sign_ in [-1,1]:
-			magic(2,2,p+Vector2(sign_*0.17,-0.065)*w,w*0.33)
-		magic(5,2,p+Vector2(0,w*0.045),w*0.50)
+		Art.flame(self,3,2,p+Vector2(0,w*0.23),w*0.54,tint)
 
 func skill(id:String):
 	var data=SLOTS[id]

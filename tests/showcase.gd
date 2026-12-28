@@ -3,6 +3,7 @@ extends SceneTree
 class Play:
 	extends "res://scripts/main.gd"
 	var frame_index=0
+	var used={}
 	var was_killed=-1
 	var used_charge=false
 	var used_nova=false
@@ -101,12 +102,16 @@ class Play:
 		if page=="game":
 			controls()
 		super(dt)
+		for id in b.cooldown:
+			if b.cooldown[id]>0.0:
+				used[id]=true
 		if page in ["won","lost"]:
 			ending+=1
 			if ending==72:
 				audio.enable(false)
 			if ending==85:
-				var ok=page=="won" and used_rain and used_charge and used_nova
+				var ok=page=="won" and used_rain and used_charge and used_nova and used.size()==b.COOLDOWN.size()
+				print("Used ",used.keys())
 				print("Showcase ",page," rain=",used_rain," charge=",used_charge," nova=",used_nova," time=",b.ticks," damage=",b.damage_dealt)
 				get_tree().quit(0 if ok else 1)
 		if frame_index>60*38:
