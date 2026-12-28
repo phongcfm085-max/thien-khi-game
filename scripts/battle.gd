@@ -1,8 +1,25 @@
 extends RefCounted
 ## Combat runs at a fixed 60 Hz, separately from the view and input layer.
 const Forest = preload("res://scripts/forest.gd")
-const COOLDOWN = {"bolt":0.34,"fire":2.35,"arc":1.65,"ward":7.0,"nova":11.0,"dash":0.85,"meteor":9.0}
-const COST = {"bolt":0,"fire":24,"arc":14,"ward":20,"nova":72,"dash":0,"meteor":50}
+const COOLDOWN = {"bolt":0.34,"ember":4.0,"fire":2.35,"arc":1.65,"ward":7.0,"nova":11.0,"dash":0.85,"meteor":9.0}
+const COST = {"bolt":0,"ember":32,"fire":24,"arc":14,"ward":20,"nova":72,"dash":0,"meteor":50}
+const CHARGE_TIME = 1.15
+const ORB_RANGE = 336.0
+const HIT_RADII = [18.0,21.0,32.0]
+const RAIN_WINDUP = 0.35
+const MARK_RADIUS = 49.0
+const MARK_TIME = 0.79
+const FALL_TIME = 0.45
+# Interleave the centre, flanks and back line. Each mark is locked to the
+# ground at spawn, even if the caster moves, attacks or casts another spell.
+const RAIN_PATTERN = [
+	Vector2(0,0), Vector2(-107,65), Vector2(111,-61), Vector2(-52,-111),
+	Vector2(65,41), Vector2(-146,-45), Vector2(4,132), Vector2(170,9),
+	Vector2(-74,-22), Vector2(38,-141), Vector2(-121,107), Vector2(116,88),
+	Vector2(-15,23), Vector2(-158,14), Vector2(53,-54), Vector2(-108,-97),
+	Vector2(53,126), Vector2(-51,80), Vector2(138,-24), Vector2(-8,-152),
+	Vector2(-80,-38), Vector2(96,33), Vector2(-90,137), Vector2(18,-9)
+]
 const MAX_HP = 150
 const REACH = 237.0
 const PALETTE = [Color("b9fb72"),Color("ffc689"),Color("8fedff")]
@@ -23,7 +40,7 @@ var elapsed = 0.0
 var anim = 0.0
 var invincible = 0.0
 var ticks = 0.0
-var cooldown = {"bolt":0.0,"fire":0.0,"arc":0.0,"ward":0.0,"nova":0.0,"dash":0.0,"meteor":0.0}
+var cooldown = {"bolt":0.0,"ember":0.0,"fire":0.0,"arc":0.0,"ward":0.0,"nova":0.0,"dash":0.0,"meteor":0.0}
 var queue = ""
 var buffer = 0.0
 var target = {}
@@ -31,6 +48,17 @@ var aim = Vector2.ZERO
 var fired = false
 var enemies = []
 var shots = []
+var meteors = []
+var rain_center = Vector2.ZERO
+var rain_angle = 0.0
+var charge_held = false
+var charge_dir = Vector2.ZERO
+var bolt_dir = Vector2.ZERO
+var preview_end = Vector2.ZERO
+var preview_dir = Vector2.ZERO
+var preview_until = 0.0
+var charge = 0.0
+var release_time = 0.0
 var hazards = []
 var effects = []
 var numbers = []
@@ -157,15 +185,42 @@ func press(key:String):
 			toast("Cần %d mana" % COST[key],0.95)
 			return
 		queue = key
-		buffer = 0.47
+		buffer = 0.65 if key=="ember" else 0.47
+
+func begin_charge():
+	if state!="playing" or hp<=0 or action not in ["idle","run","bolt","arc","fire"]:
+		return false
+	if cooldown.ember>0 or mp<COST.ember:
+		toast("Cần 32 MP" if mp<COST.ember else "Đang hồi chiêu",0.85)
+		return false
+	if action=="bolt":
+		enter("idle")
+	charge_dir=Vector2.ZERO
+	charge_held=true
+	press("ember")
+	return true
+
+func cancel_charge():
+	charge_held=false
+	charge_dir=Vector2.ZERO
+	if queue=="ember":
+		queue=""
+	if action=="ember" and not fired:
+		enter("idle")
 
 func enter(key:String):
+	# Refund an interrupted cast once, even on a touch-directed dash.
+	if action in ["ember","fire"] and not fired:
+		mp=minf(100.0,mp+COST[action])
+		cooldown[action]=0.0
+		charge_held=false
 	action = key
 	elapsed = 0.0
 	fired = false
 
 func start_move(key:String,move:Vector2):
 	if key=="ward":
+		queue=""
 		raise_ward()
 		return
 	if cooldown[key] > 0 or mp < COST[key]:
@@ -174,9 +229,6 @@ func start_move(key:String,move:Vector2):
 		return
 	if not action in ["idle","run"] and key != "dash":
 		return
-	if key == "dash" and action == "fire" and not fired:
-		mp += COST.fire
-		cooldown.fire = 0.0
 	if key == "dash":
 		dash_dir = move.normalized() if move.length() > 0.05 else face
 		dash_dest = pos + dash_dir*153.0
@@ -185,16 +237,20 @@ func start_move(key:String,move:Vector2):
 		sound("dash")
 		trail = 0.0
 	else:
-		target = nearest(REACH+20,false) if key in ["nova","meteor"] else nearest(REACH)
+		var reach=ORB_RANGE if key=="ember" else REACH
+		target = nearest(REACH+360,false) if key in ["nova","meteor"] else nearest(reach)
 		if not target and key not in ["nova","meteor"]:
-			target = nearest(REACH,false)
+			target = nearest(reach,false)
 		aim = target.p if target else pos+face*128.0
 		if pos.distance_to(aim) > 0.5:
 			face = pos.direction_to(aim)
 		if key in ["nova","meteor"]:
-			sound("charge")
+			sound("charge" if key=="nova" else "light")
 			wind = pos
-			invincible = 1.78
+			invincible = 1.78 if key=="nova" else 0.96
+		elif key=="ember":
+			charge=0.0
+			sound("light")
 		elif key=="fire":
 			sound("light")
 		elif key=="arc":
@@ -202,20 +258,59 @@ func start_move(key:String,move:Vector2):
 	if key == queue:
 		queue = ""
 	mp = maxf(0,mp-COST[key])
-	cooldown[key] = COOLDOWN[key]
+	cooldown[key] = 0.0 if key=="ember" else COOLDOWN[key]
 	enter(key)
 
-func shoot(power:bool):
-	if target and target.hp > 0:
-		aim = target.p
-		face = pos.direction_to(aim)
-		if face.is_zero_approx():
-			face = Vector2.DOWN
-	var speed = 303.0 if power else 412.0
+func point_shot(direction:Vector2):
+	if not direction.is_zero_approx():
+		target={}
+		face=direction.normalized()
+		return
+	if not target or target.hp<=0:
+		target=nearest(ORB_RANGE if action=="ember" else REACH)
+	if target and target.hp>0:
+		aim=target.p
+		if not pos.is_equal_approx(aim):
+			face=pos.direction_to(aim)
+
+# A short-lived forecast for the ground indicator. Skip the repeated terrain
+# queries between updates unless the player changes aim.
+func preview_shot():
+	if ticks<preview_until and face.dot(preview_dir)>0.999 and elapsed>0.0:
+		return
+	preview_until=ticks+0.066
+	preview_dir=face
+	var length=9.0+(ORB_RANGE if action=="ember" else REACH+32.0)
+	for e in enemies:
+		if e.hp<=0:
+			continue
+		var delta:Vector2=e.p-pos
+		var along=delta.dot(face)
+		var side=delta.cross(face)
+		var radius=HIT_RADII[e.kind]
+		if along>0 and absf(side)<radius:
+			length=minf(length,maxf(9.0,along-sqrt(radius*radius-side*side)+3.0))
+	for distance in range(9,ceili(length),8):
+		if map.blocked(pos+face*distance,0.0):
+			length=distance
+			break
+	preview_end=pos+face*length
+
+func shoot(key:String):
+	var orb=key=="ember"
+	var power=key!="bolt"
+	var speed=lerpf(360.0,475.0,charge) if orb else (303.0 if power else 412.0)
+	var energy=charge if orb else 0.0
 	shots.append({"p":pos+face*9,"v":face*speed,"power":power,"age":0.0,
-		"remaining":REACH+32,"locked":target})
+		"remaining":ORB_RANGE if orb else REACH+32,"locked":target,"orb":orb,"energy":energy})
+	if orb:
+		release_time=elapsed
+		cooldown.ember=COOLDOWN.ember
+		fx("ring",pos+face*21-Vector2(0,24),0.24,46+44*charge)
+		sparks(pos+face*22-Vector2(0,24),8,Color("ffe299"),104)
+		shake=maxf(shake,charge*2.1)
 	sound("flare" if power else "bolt")
-	fired = true
+	fired=true
 
 func tick_shots(dt:float):
 	for i in range(shots.size()-1,-1,-1):
@@ -229,12 +324,21 @@ func tick_shots(dt:float):
 		b.remaining -= b.v.length()*dt
 		var hit = {}
 		for e in enemies:
-			if e.hp>0 and b.p.distance_to(e.p)<[18,21,32][e.kind]:
+			if e.hp>0 and b.p.distance_to(e.p)<HIT_RADII[e.kind]:
 				hit = e
 				break
 		if hit or b.remaining <= 0 or map.blocked(b.p,0.0):
 			var loc = b.p - Vector2(0,15)
-			if b.power:
+			if b.orb:
+				var r=lerpf(54.0,114.0,b.energy)
+				area(b.p,r,roundi(58.0+128.0*b.energy),0.0)
+				fx("scorch",b.p,2.8,r*1.4)
+				fx("blast",loc,0.56+0.15*b.energy,r*1.85)
+				fx("ring",b.p,0.43,r*2.2)
+				sparks(loc,10+int(15*b.energy),Color("ffc35b"),r*1.7)
+				shake=maxf(shake,2.6+4.8*b.energy)
+				sound("burst" if b.energy>=0.9 else "blast")
+			elif b.power:
 				area(b.p,76,61)
 				fx("blast",loc,0.53,121)
 				fx("ring",b.p,0.39,150)
@@ -249,10 +353,47 @@ func tick_shots(dt:float):
 				fx("impact",loc,0.21,29)
 			shots.remove_at(i)
 
-func area(p:Vector2,radius:float,power:int):
+func area(p:Vector2,radius:float,power:int,margin:float=10.0):
 	for e in enemies:
-		if e.hp>0 and p.distance_to(e.p)<=radius+10:
+		if e.hp>0 and p.distance_to(e.p)<=radius+margin:
 			hurt_enemy(e,power,true)
+
+func mark_position(center:Vector2,index:int) -> Vector2:
+	var offset:Vector2=RAIN_PATTERN[index].rotated(rain_angle)
+	# Rotate back into the arena instead of stacking marks on the edge.
+	for attempt in 8:
+		if Rect2(45,60,1254,645).has_point(center+offset):
+			return center+offset
+		offset=offset.rotated(PI/4)
+	return center
+
+func call_rain():
+	fired=true
+	rain_center=aim
+	sound("rain")
+	# Eight small groups of three with slightly offset landings. The last
+	# stones are still falling after the player regains control.
+	for i in RAIN_PATTERN.size():
+		var point=mark_position(rain_center,i)
+		var delay=(i/3)*0.39+(i%3)*0.080
+		meteors.append({"p":point,"left":MARK_TIME+delay,"drift":rng.randf_range(-33,33),
+			"scale":rng.randf_range(0.9,1.1),"lead":i%3==0})
+	rain_angle=rng.randf_range(-0.28,0.28)
+
+func tick_rain(dt:float):
+	for i in range(meteors.size()-1,-1,-1):
+		var m=meteors[i]
+		m.left-=dt
+		if m.left>0:
+			continue
+		area(m.p,MARK_RADIUS,68,0.0)
+		fx("crater",m.p,2.45,MARK_RADIUS*1.48)
+		fx("falling_hit",m.p,0.43,MARK_RADIUS*1.75)
+		sparks(m.p,6,Color("ffc962"),116)
+		shake=maxf(shake,2.4 if m.lead else 1.2)
+		if m.lead:
+			sound("stone")
+		meteors.remove_at(i)
 
 func explode():
 	fired = true
@@ -326,12 +467,10 @@ func hurt_hero(value:int,source:Vector2):
 	sparks(pos-Vector2(0,23),9,Color("ff6767"))
 	sound("hurt")
 	if hp <= 0:
+		meteors.clear()
 		enter("dead")
 		queue = ""
 	elif not action in ["fall","rise"]:
-		if action == "fire" and not fired:
-			mp = minf(100,mp+COST.fire)
-			cooldown.fire = 0.1
 		enter("hit")
 
 func enemy_windup(e:Dictionary):
@@ -443,7 +582,7 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 		buffer -= dt
 	else:
 		queue = ""
-		if holding:
+		if holding and action in ["idle","run"]:
 			start_move("bolt",move)
 	var desired = move*135.0
 	match action:
@@ -453,13 +592,31 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 				face = move.normalized()
 			else:
 				action = "idle"
+		"ember":
+			desired*=0.48 if not fired else 0.28
+			if not fired:
+				point_shot(charge_dir)
+				var before=charge
+				charge=clampf(elapsed/CHARGE_TIME,0.0,1.0)
+				if charge==1.0 and before<1.0:
+					sound("charged")
+					fx("halo",pos,0.33,82,Color("ffcc58"))
+				if not charge_held and elapsed>=0.16:
+					shoot("ember")
+			elif elapsed>=release_time+0.28:
+				enter("idle")
 		"bolt","fire":
 			var power = action=="fire"
-			desired *= 0.41 if not power else 0.23
-			if elapsed >= (0.32 if power else 0.195) and not fired:
-				shoot(power)
+			desired *= 0.55 if not power else 0.23
+			if not fired:
+				point_shot(Vector2.ZERO if power else bolt_dir)
+				if elapsed >= (0.32 if power else 0.17):
+					shoot(action)
 			if elapsed >= (0.62 if power else 0.415):
 				enter("idle")
+				if holding and not queue:
+					start_move("bolt",move)
+					point_shot(bolt_dir)
 		"arc":
 			desired=Vector2.ZERO
 			if elapsed>=0.24 and not fired:
@@ -475,19 +632,13 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 			if elapsed >= 1.68:
 				enter("fall")
 		"meteor":
-			desired = Vector2.ZERO
-			if elapsed < 1.05 and target and target.hp>0:
-				aim = target.p
-			if elapsed >= 1.33 and not fired:
-				fired=true
-				area(aim,246,200)
-				fx("blast",aim-Vector2(0,30),0.8,270)
-				fx("ring",aim,0.65,360)
-				fx("scorch",aim,4.0,260)
-				sparks(aim,40,Color("ffb530"),200)
-				shake=maxf(shake,7.0)
-				sound("boom")
-			if elapsed>=1.55:
+			desired=Vector2.ZERO
+			if not fired:
+				if target and target.hp>0:
+					aim=target.p
+				if elapsed>=RAIN_WINDUP:
+					call_rain()
+			if elapsed>=0.91:
 				enter("idle")
 		"dash":
 			desired = Vector2.ZERO
@@ -520,15 +671,16 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 	else:
 		velocity = velocity.move_toward(desired,1750*dt)
 		pos = map.slide(pos,velocity*dt)
-	if action in ["run","dash"]:
+	if action=="bolt" or (action=="ember" and not fired):
+		preview_shot()
+	if action in ["run","dash","bolt","fire","ember"]:
 		var distance=pos.distance_to(foot_start)
 		if distance>0.08:
-			# Keep the walk cycle tied to actual travel, but let a full run cycle
-			# take about two thirds of a second. Dash only advances a few frames.
+			# One foot stays planted for roughly 15 world units of travel.
 			if action=="dash":
 				anim+=distance/153.0*3.0
 			else:
-				anim+=distance/135.0*12.0
+				anim+=distance/7.5
 			if action=="run" and trail<=0:
 				fx("dust",pos,0.30,3.2,Color("f0d296"),-face*16.0+Vector2(0,-7))
 				trail=0.19
@@ -595,6 +747,8 @@ func tick(dt:float,move:Vector2,holding:bool):
 			fx("halo",Forest.BOSS,0.62,164,Color("85dbff"))
 	tick_hero(dt,move.limit_length(1.0),holding)
 	tick_shots(dt)
+	if not meteors.is_empty():
+		tick_rain(dt)
 	for i in range(enemies.size()-1,-1,-1):
 		var e = enemies[i]
 		tick_enemy(e,dt)
@@ -624,7 +778,7 @@ func cast_world(key:String,point:Vector2) -> bool:
 	if key not in ["nova","meteor"]:
 		press(key)
 		return true
-	if state!="playing" or hp<=0 or action not in ["idle","run"]:
+	if state!="playing" or hp<=0 or action not in ["idle","run","bolt"]:
 		return false
 	if cooldown[key]>0 or mp<COST[key]:
 		toast("Cần %d MP hoặc chờ hồi chiêu" % COST[key],0.95)
@@ -635,13 +789,14 @@ func cast_world(key:String,point:Vector2) -> bool:
 	point.y=clampf(point.y,79,685)
 	target={}
 	aim=point
-	face=pos.direction_to(point)
+	if not pos.is_equal_approx(point):
+		face=pos.direction_to(point)
 	mp-=COST[key]
 	cooldown[key]=COOLDOWN[key]
 	queue=""
-	invincible=1.78
+	invincible=1.78 if key=="nova" else 0.96
 	enter(key)
-	sound("charge")
+	sound("charge" if key=="nova" else "light")
 	return true
 
 func move_dash_to(point:Vector2) -> bool:
@@ -657,9 +812,8 @@ func move_dash_to(point:Vector2) -> bool:
 	var safe=map.slide(pos,dash_dir*path_length)
 	dash_dest=safe
 	invincible=maxf(invincible,0.33)
-	if action=="fire" and not fired:
-		mp+=COST.fire
-		cooldown.fire=0.0
+	if queue=="ember":
+		cancel_charge()
 	sound("dash")
 	cooldown.dash=COOLDOWN.dash
 	trail=0.0
@@ -683,14 +837,17 @@ func arc():
 			e.knock=face*164.0 if e.kind<2 else Vector2.ZERO
 			count+=1
 			fx("impact",e.p-Vector2(0,20),0.32,74,Color("ffbd53"))
-	for i in range(6,0,-1):
-		var point=pos+face*(42+i*41)
-		fx("firewave",point,0.33+i*0.018,46+i*12,Color("ffc25c"),face.rotated((i-3)*0.11))
-	fx("ring",center,0.35,191,Color("ff9a42"))
+	# Stagger short, outward fire bursts across the fan, without a beam.
+	for i in 3:
+		var depth=62.0+i*95.0
+		for j in range(-i,i+1):
+			var point=pos+face*depth+face.orthogonal()*j*60
+			if map.clear_way(pos,point,0):
+				fx("fan_burst",point,0.40+i*0.065,74+i*10,Color.WHITE,Vector2(i*0.065,0))
 	sparks(center,19,Color("ffca72"),133.0)
 	shake=maxf(shake,2.1)
 	if count>0:
-		number(center-Vector2(0,72),"XÉ GIÓ",Color("fff0b1"),true)
+		number(center-Vector2(0,72),"HỎA LIÊN",Color("fff0b1"),true)
 
 func raise_ward():
 	if cooldown.ward>0 or mp<COST.ward:

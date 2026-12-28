@@ -1,6 +1,6 @@
 # Hồng Liên · Rừng Cổ Ngữ
 
-Bản chơi thử 0.1.0 của game hành động 2D, làm bằng Godot 4.8 và GDScript. Game có một màn rừng, giao diện tiếng Việt, điều khiển cảm ứng ngang và bàn phím. Game chạy ngoại tuyến.
+Bản chơi thử 0.2.0 của game hành động 2D, làm bằng Godot 4.8 và GDScript. Game có một màn rừng, giao diện tiếng Việt, điều khiển cảm ứng ngang và bàn phím. Game chạy ngoại tuyến.
 
 ## Chơi thử
 
@@ -11,17 +11,21 @@ Chạm ô nhiệm vụ ở góc trên bên phải để mở bản đồ. Nhân 
 | Cảm ứng | Phím | Tác dụng |
 | --- | --- | --- |
 | Kéo bên trái | WASD hoặc phím mũi tên | Đi chậm hoặc chạy theo hướng kéo |
-| Giữ nút gậy phép | J | Tự bắn liên tục mục tiêu gần nhất. Hồi 4 mana khi trúng |
-| Xé gió | I | Quét hình quạt phía trước, tốn 14 mana |
-| Quả cầu lửa | K | Tốn 24 mana. Đánh lan quanh điểm chạm |
-| Khiên ma pháp | Q | Hấp thụ tối đa 95 sát thương trong 4,8 giây, tốn 20 mana |
-| Chiếc ủng | Space | Chạm để lướt theo hướng đang nhìn; kéo nút tới điểm muốn lướt trên điện thoại |
-| Vụ nổ lớn | L | Chạm để dùng nhanh; kéo nút tới điểm muốn nổ, bán kính nổ 246, tốn 72 mana |
+| Đánh thường | J | Giữ để bắn liên tục. Kéo để ngắm theo dải đỏ. Trúng đích hồi 4 mana |
+| Skill 1 · Tụ lửa | 1 hoặc F | Giữ tối đa 1,15 giây để đạt toàn lực, kéo để ngắm, thả để bắn. Có thể giữ tiếp khi đã đầy. Tốn 32 mana |
+| Skill 2 · Lướt | 2 hoặc Space | Chạm để lướt theo hướng nhìn hoặc kéo đến điểm muốn tới. Hủy tụ lửa khi chưa bắn và hoàn mana |
+| Skill 3 · Hỏa liên | 3 hoặc I | Những vụ nổ xòe hình quạt phía trước. Tốn 14 mana |
+| Skill 4 · Cầu lửa | 4 hoặc K | Bắn nhanh một quả cầu bám mục tiêu và nổ lan. Tốn 24 mana |
+| Skill 5 · Khiên | 5 hoặc Q | Hấp thụ tối đa 95 sát thương trong 4,8 giây. Tốn 20 mana |
+| Skill 6 · Explosion | 6 hoặc L | Kéo chọn tâm nổ hoặc chạm để tự ngắm. Một vụ nổ lớn, sau đó pháp sư kiệt sức. Tốn 72 mana |
+| Skill 7 · Mưa thiên thạch | 7 hoặc U | Kéo chọn vùng mưa hoặc chạm để tự ngắm. 24 viên rơi thành 8 đợt. Tốn 50 mana |
 | Bàn tay | E | Mở rương hoặc hồi phục ở đền |
 | Ô nhiệm vụ | M | Xem bản đồ hoặc trở về |
 | Nút tạm dừng | P hoặc Esc | Tạm dừng, chỉnh âm thanh, rung màn hình hoặc mưa giông |
 
-Vòng đỏ cho biết vùng sắp trúng đòn. Đợi khi viền vàng gần khép kín rồi lướt ra ngoài. Hộ vệ đổi đòn khi còn nửa máu. Kéo Explosion ra xa tâm quái để tấn công ngoài tầm với; dùng Khiên khi không kịp né.
+Mỗi vòng đỏ cam của mưa thiên thạch báo trước một điểm rơi trong 0,79 giây. Từng viên gây sát thương khi chạm đất. Sau khi triệu hồi, bạn có thể vừa chạy vừa đánh trong lúc các đợt tiếp theo rơi xuống. Explosion và mưa thiên thạch hồi riêng trong 11 và 9 giây. Cả hai dùng chung thanh mana.
+
+Vòng đỏ của quái cho biết vùng sắp trúng đòn. Đợi khi viền vàng gần khép kín rồi lướt ra ngoài. Hộ vệ đổi đòn khi còn nửa máu.
 
 Cài đặt và kỷ lục được lưu cục bộ trong user://records.cfg. Trở về màn hình chính sẽ kết thúc lượt hiện tại.
 
@@ -46,7 +50,7 @@ Nếu tự xuất APK, hãy dùng khóa riêng của bạn để ký trước kh
 
 Nền rừng dùng tranh gốc tỉ lệ 2 pixel ảnh cho mỗi đơn vị thế giới. Vùng va chạm bám theo địa hình vẽ sẵn của bản đồ 1344 × 756. Bản phác thảo 40 × 22 ô là mốc bố cục. Tọa độ đã được căn theo hình cột đá, mặt nước và cầu thang thật.
 
-Các ảnh dùng trong game đã được đóng thành bộ sprite. Trong mage.png, hàng 0–3 là tư thế chờ, hàng 4 là chạy ngang và được lật khi đổi hướng, 5–8 là bắn, 9–12 là tung phép, 13–16 là trúng đòn, 17–20 là ngã và 21–24 là hồi phục. Chạy về trước dùng hàng đầu của beasts.png, chạy về sau dùng bốn khung mới trong north.png. Phần lớn hiệu ứng phép nằm trong magic.png. Thứ tự hướng được chọn theo nội dung ảnh.
+Các ảnh dùng trong game đã được đóng thành bộ sprite. Trong mage.png, hàng 0–3 là tư thế chờ, hàng 4 cung cấp tư thế thân trên khi chạy ngang, 5–8 là bắn, 9–12 là tung phép, 13–16 là trúng đòn, 17–20 là ngã và 21–24 là hồi phục. Chân khi chạy ngang có tám tư thế, đặt theo quãng đường di chuyển. Khi vừa chạy ngang vừa bắn, phần thân trên chuyển sang tư thế tung phép. Chạy về trước dùng hàng đầu của beasts.png, chạy về sau dùng bốn khung mới trong north.png. Phần lớn hiệu ứng phép nằm trong magic.png. Thứ tự hướng được chọn theo nội dung ảnh.
 
 ## Kiểm thử
 
@@ -57,9 +61,16 @@ godot --headless --path . --import
 godot --headless --path . --script res://tests/checks.gd
 godot --headless --path . --script res://tests/touch.gd
 godot --headless --path . --script res://tests/playthrough.gd
+godot --headless --fixed-fps 30 --path . --script res://tests/showcase.gd
 ```
 
-Hai bộ đầu kiểm tra 29 tình huống gameplay và 13 thao tác cảm ứng mô phỏng. Bộ cuối chơi trọn màn bằng lệnh di chuyển và kỹ năng. Chạy cảnh tests/replay.tscn để xem lại lộ trình, hoặc dùng Movie Maker ở 30 FPS để quay. Các tệp kiểm thử được loại khỏi bản xuất.
+Hai bộ đầu kiểm tra 62 tình huống gameplay và 26 thao tác cảm ứng, bàn phím. Hai bộ sau chơi hết màn. Để quay lại lượt dùng mưa thiên thạch, tụ lửa và Explosion, chạy lệnh sau từ thư mục dự án.
+
+```sh
+godot --path . --fixed-fps 30 --write-movie ../showcase.avi --script res://tests/showcase.gd
+```
+
+Bản xuất loại bỏ thư mục kiểm thử và tranh tham khảo. Gói thử **Hồng Liên • Mưa Lửa** dùng mã `org.jat.honglien.ember` để cài song song với bản chính. Hai ứng dụng lưu kỷ lục riêng. Khi xuất lại gói thử, đổi mã gói và tên ứng dụng trong bản sao của cấu hình Android trước khi ký.
 
 ## Tư liệu
 

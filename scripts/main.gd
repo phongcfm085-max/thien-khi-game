@@ -1,17 +1,23 @@
 extends "res://scripts/view.gd"
 const Soundstage = preload("res://scripts/audio.gd")
-const KEYMAP = {KEY_J:"bolt",KEY_I:"arc",KEY_K:"fire",KEY_Q:"ward",KEY_L:"nova",KEY_U:"meteor",KEY_SPACE:"dash",KEY_E:"use"}
-const SLOTS = {
-	"bolt":[98.0,104.0,92.0,"staff","active","Giữ"],
-	"dash":[206.0,104.0,82.0,"dash","flash","Space"],
-	"fire":[98.0,205.0,82.0,"fireball","flare","K"],
-	"arc":[206.0,205.0,82.0,"arc","arc","I"],
-	"nova":[98.0,306.0,94.0,"ult","nova","L"],
-	"ward":[206.0,306.0,82.0,"ward","ward","Q"],
-	"meteor":[310.0,205.0,82.0,"fireball","flare","U"],
-	"use":[300.0,104.0,73.0,"hand","hand","E"]
+const KEYMAP = {
+	KEY_J:"bolt",KEY_I:"arc",KEY_K:"fire",KEY_Q:"ward",KEY_L:"nova",KEY_U:"meteor",
+	KEY_SPACE:"dash",KEY_E:"use",KEY_2:"dash",KEY_3:"arc",KEY_4:"fire",
+	KEY_5:"ward",KEY_6:"nova",KEY_7:"meteor"
 }
-const SKILL_LABELS = {"dash":"Skill 1","bolt":"Skill 2","arc":"Skill 3","fire":"Skill 4","ward":"Skill 5","nova":"Skill 6","meteor":"Skill 7"}
+const SLOTS = {
+	"bolt":[96.0,94.0,112.0,"staff","active"],
+	"ember":[94.0,216.0,100.0,"fireball","flare"],
+	"dash":[217.0,88.0,90.0,"dash","flash"],
+	"arc":[208.0,197.0,88.0,"fireball","flare"],
+	"fire":[321.0,96.0,85.0,"fireball","flare"],
+	"ward":[90.0,326.0,82.0,"ward","ward"],
+	"nova":[202.0,308.0,98.0,"ult","nova"],
+	"meteor":[313.0,227.0,96.0,"fireball","flare"],
+	"use":[423.0,90.0,76.0,"hand","hand"]
+}
+const SKILL_LABELS = {"ember":"Skill 1","dash":"Skill 2","arc":"Skill 3","fire":"Skill 4",
+	"ward":"Skill 5","nova":"Skill 6","meteor":"Skill 7"}
 const SETTINGS_FILE = "user://records.cfg"
 var audio = Soundstage.new()
 var page = "title"
@@ -19,6 +25,8 @@ var back_to = "title"
 var best = 0.0
 var new_record=false
 var stick_id=-99
+var shot_starts={}
+var charge_key=0
 var aim_pointer=-99
 var aim_skill=""
 var aim_world=Vector2.ZERO
@@ -61,6 +69,10 @@ func save_settings():
 	settings.save(SETTINGS_FILE)
 
 func clean_input():
+	b.cancel_charge()
+	b.bolt_dir=Vector2.ZERO
+	charge_key=0
+	shot_starts.clear()
 	stick_id=-99
 	aim_pointer=-99
 	aim_skill=""
@@ -79,7 +91,7 @@ func begin():
 	transitioning=0.24
 	camera_step(0.0,true)
 	if not guide_seen:
-		b.toast("Giữ nút gậy phép để tự bắn",3.4)
+		b.toast("Giữ đánh thường để bắn liên tục • Giữ Skill 1 để tụ lửa",3.4)
 		guide_seen=true
 		save_settings()
 
@@ -135,6 +147,19 @@ func skill_center(id:String) -> Vector2:
 func stick_home() -> Vector2:
 	return Vector2(edge+115,size.y-127-pad)
 
+func start_shot(id:int,key:String,p:Vector2):
+	if pressed.find_key(key)!=null or (key=="ember" and charge_key!=0):
+		return
+	if key=="ember":
+		if not b.begin_charge():
+			return
+	else:
+		b.bolt_dir=Vector2.ZERO
+		if not b.charge_held:
+			b.press("bolt")
+	shot_starts[id]=p
+	pressed[id]=key
+
 func pointer_down(id:int,p:Vector2):
 	if size.y>size.x*1.12:
 		return
@@ -148,11 +173,19 @@ func pointer_down(id:int,p:Vector2):
 		if key=="use" and b.interaction()=="":
 			continue
 		if p.distance_to(skill_center(key)) < SLOTS[key][2]*0.54:
+			if key in ["bolt","ember"]:
+				start_shot(id,key,p)
+				return
 			if key in ["nova","meteor","dash"]:
+				if aim_pointer!=-99:
+					return
 				aim_pointer=id
 				aim_skill=key
 				aim_start=p
-				aim_world=b.focus_point() if key in ["nova","meteor"] else b.pos+b.face*153.0
+				var near=b.nearest(Battle.REACH+360.0,false)
+				aim_world=near.p if near else b.pos+b.face*128.0
+				if key=="dash":
+					aim_world=b.pos+b.face*153.0
 				pressed[id]=key
 				return
 			pressed[id]=key
@@ -163,11 +196,17 @@ func pointer_down(id:int,p:Vector2):
 		stick_start=stick_home() if p.distance_to(stick_home())<92 else p.clamp(Vector2(73,144),size-Vector2(73,77))
 		drag(id,p)
 	elif p.x>=size.x*0.46:
-		pressed[id]="bolt"
-		b.press("bolt")
+		start_shot(id,"bolt",p)
 
 func drag(id:int,p:Vector2):
-	if id==aim_pointer:
+	if shot_starts.has(id):
+		var delta=p-shot_starts[id]
+		var direction=delta.normalized() if delta.length()>13 else Vector2.ZERO
+		if pressed.get(id)=="ember":
+			b.charge_dir=direction
+		else:
+			b.bolt_dir=direction
+	elif id==aim_pointer:
 		if p.distance_to(aim_start)>12.0:
 			var world=(p-origin)/zoom
 			var limit=Battle.REACH+360.0 if aim_skill in ["nova","meteor"] else 153.0
@@ -178,14 +217,22 @@ func drag(id:int,p:Vector2):
 		var d=(p-stick_start)/56.0
 		analog=d.limit_length(1.0) if d.length()>0.105 else Vector2.ZERO
 
-func release(id:int):
+func release(id:int,cancelled:bool=false):
+	if shot_starts.has(id):
+		if pressed.get(id)=="ember":
+			if cancelled:
+				b.cancel_charge()
+			else:
+				b.charge_held=false
+		shot_starts.erase(id)
 	pressed.erase(id)
 	if id==aim_pointer:
 		var kind=aim_skill
-		if kind in ["nova","meteor"]:
-			b.cast_world(kind,aim_world)
-		elif kind=="dash":
-			b.move_dash_to(aim_world)
+		if not cancelled:
+			if kind in ["nova","meteor"]:
+				b.cast_world(kind,aim_world)
+			elif kind=="dash":
+				b.move_dash_to(aim_world)
 		aim_pointer=-99
 		aim_skill=""
 	if id==stick_id:
@@ -193,8 +240,13 @@ func release(id:int):
 		analog=Vector2.ZERO
 
 func _input(event):
-	if event is InputEventKey and event.pressed and not event.echo:
+	if event is InputEventKey and not event.echo:
 		var k=event.keycode
+		if not event.pressed:
+			if k==charge_key:
+				b.charge_held=false
+				charge_key=0
+			return
 		if k in [KEY_ESCAPE,KEY_P]:
 			escape()
 		elif k==KEY_ENTER:
@@ -206,14 +258,19 @@ func _input(event):
 				change("return")
 		elif k==KEY_M and page in ["game","map"]:
 			change("map" if page=="game" else "return")
+		elif page=="game" and k in [KEY_F,KEY_1]:
+			if pressed.find_key("ember")==null and charge_key==0 and b.begin_charge():
+				charge_key=k
 		elif page=="game" and KEYMAP.has(k):
+			if k==KEY_J:
+				b.bolt_dir=Vector2.ZERO
 			b.press(KEYMAP[k])
 	elif event is InputEventScreenTouch:
 		mobile=true
 		if event.pressed:
 			pointer_down(event.index,event.position)
 		else:
-			release(event.index)
+			release(event.index,event.canceled)
 	elif event is InputEventScreenDrag:
 		drag(event.index,event.position)
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
@@ -234,7 +291,7 @@ func _physics_process(dt):
 	if page!="game" or size.y>size.x*1.12:
 		return
 	move_vec=(analog+keyboard_dir()).limit_length()
-	b.tick(dt,move_vec,pressed.values().has("bolt") or Input.is_key_pressed(KEY_J))
+	b.tick(dt,move_vec,pressed.find_key("bolt")!=null or Input.is_key_pressed(KEY_J))
 	for s in b.sounds:
 		audio.play(s)
 	b.sounds.clear()
@@ -346,22 +403,54 @@ func hud_meter(p:Vector2,width:float,height:float,ratio:float,a:Color,c:Color,va
 	text_at(value,rect.get_center(),14,WHITE,0,FONT,3)
 
 
+func spell_icon(id:String,p:Vector2,w:float,lit:bool,ready:bool):
+	var data=SLOTS[id]
+	var tint=WHITE if ready else Color("89839c")
+	if id=="ward":
+		draw_circle(p,w*0.46,Color("dab477"))
+		draw_circle(p,w*0.43,Color("19375c"))
+		icon("ward",p,w*0.81,tint)
+		return
+	icon(data[4] if lit else data[3],p,w,tint)
+	if id not in ["ember","meteor","arc"]:
+		return
+	draw_circle(p,0.331*w,Color("351526"))
+	if id=="meteor":
+		for i in 3:
+			var offset=[Vector2(-0.14,0.05),Vector2(0.125,0.025),Vector2(-0.015,0.18)][i]
+			fire_stone(p+offset*w,1.93,w*(0.44 if i==2 else 0.32),1,6)
+		screen_transform()
+	elif id=="ember":
+		magic(7,5,p,w*0.66,1.0,0.96,tint)
+		draw_circle(p,w*0.081,CREAM)
+	else:
+		for sign_ in [-1,1]:
+			magic(2,2,p+Vector2(sign_*0.17,-0.065)*w,w*0.33)
+		magic(5,2,p+Vector2(0,w*0.045),w*0.50)
+
 func skill(id:String):
 	var data=SLOTS[id]
 	var center=skill_center(id)
 	var w=data[2]
-	var touched=pressed.values().has(id)
-	var cd=b.cooldown.get(id,0.0)
-	var can_pay=b.mp>=Battle.COST.get(id,0)
+	var touched=pressed.find_key(id)!=null or (id=="ember" and charge_key!=0)
+	var charging=id=="ember" and b.action=="ember" and not b.fired
+	var cd=0.0 if id=="bolt" else b.cooldown.get(id,0.0)
+	var can_pay=charging or b.mp>=Battle.COST.get(id,0)
 	var ready=cd<=0 and can_pay
-	var lit=touched or (ready and id in ["nova","fire"])
+	var lit=touched or charging or (ready and id=="nova")
 	if ready and id=="nova":
 		aura(center,w*1.48,Color(1,0.48,0.08,0.36+sin(t*3)*0.09))
 	if touched:
 		w*=0.93
 	var r=w*0.433
 	draw_circle(center+Vector2(0,3),r+1,Color(0.02,0.02,0.06,0.49))
-	icon(data[4] if lit else data[3],center,w,WHITE if ready else Color("89839c"))
+	spell_icon(id,center,w,lit,ready)
+	if charging:
+		draw_arc(center,r+4,-PI/2,-PI/2+TAU*b.charge,52,CREAM,3.6,true)
+	if touched and id in ["ember","bolt"]:
+		var dir=b.charge_dir if id=="ember" else b.bolt_dir
+		if dir!=Vector2.ZERO:
+			pointer(center+dir*(r+8),dir.angle(),GOLD)
 	if not ready:
 		draw_circle(center,r-2,Color(0.04,0.05,0.13,0.55))
 		if cd>0:
@@ -369,11 +458,13 @@ func skill(id:String):
 			text_at("%.1f" % cd,center,23,CREAM)
 		else:
 			text_at(str(Battle.COST[id])+" MP",center,16,BLUE)
-	if SKILL_LABELS.has(id):
-		var label=SKILL_LABELS[id]
-		var p=center+Vector2(0,r-2)
-		frame(Rect2(p-Vector2(32,10),Vector2(64,20)),Color("161426"),Color("b18b52"),4,1.4)
-		text_at(label,p,13,CREAM)
+	if SKILL_LABELS.has(id) or id=="bolt":
+		var label=SKILL_LABELS.get(id,"Đánh thường")
+		var p=center+Vector2(0,r-1)
+		var half=56 if id=="bolt" else 34
+		var rim=GOLD if lit else Color("c09356")
+		frame(Rect2(p-Vector2(half,11),Vector2(half*2,22)),Color("381820") if id=="bolt" else Color("161426"),rim,5,1.6)
+		text_at(label,p,14,CREAM)
 	if id=="use":
 		text_at("Mở rương" if b.interaction()=="chest" else "Hồi phục",center-Vector2(0,53),17,GOLD)
 
@@ -426,16 +517,29 @@ func hud():
 	if aim_pointer!=-99:
 		var c=Color("ffb749") if aim_skill in ["nova","meteor"] else Color("8eeaff")
 		var screen=origin+aim_world*zoom
-		var radius=(246.0 if aim_skill in ["nova","meteor"] else 18.0)*zoom
-		draw_line(origin+b.pos*zoom,screen,Color(c,0.65),2.0)
-		draw_circle(screen,radius,Color(c,0.10))
-		draw_arc(screen,radius,0,TAU,64,c,3.2)
-		draw_arc(screen,radius*0.78,-PI/4,PI/4,20,Color(c,0.88),2.0)
-		draw_arc(screen,radius*0.78,PI*0.75,PI*1.25,20,Color(c,0.88),2.0)
-		icon("nova" if aim_skill in ["nova","meteor"] else "flash",screen,42,c)
-		text_at("THẢ TAY · VỤ NỔ RỘNG" if aim_skill in ["nova","meteor"] else "THẢ TAY · LƯỚT TỚI",Vector2(size.x*0.5,size.y-84-pad),17,c,0,TITLE,2)
+		var caption="THẢ ĐỂ LƯỚT"
+		if aim_skill=="meteor":
+			caption="THẢ ĐỂ GỌI MƯA THIÊN THẠCH"
+			for i in 6:
+				var point=origin+b.mark_position(aim_world,i)*zoom
+				draw_circle(point,Battle.MARK_RADIUS*zoom,Color(1,0.15,0.06,0.10))
+				draw_arc(point,Battle.MARK_RADIUS*zoom,0,TAU,40,Color("ff714acc"),2.15)
+			diamond(screen,7,CREAM)
+		else:
+			var radius=(246.0 if aim_skill=="nova" else 18.0)*zoom
+			draw_circle(screen,radius,Color(c,0.10))
+			draw_arc(screen,radius,0,TAU,64,c,3.2)
+			if aim_skill=="nova":
+				caption="THẢ ĐỂ DÙNG EXPLOSION"
+				magic(10,4,screen,228*zoom,0.58)
+			else:
+				draw_dashed_line(origin+b.pos*zoom,screen,Color(c,0.72),2.5,9)
+				icon("flash",screen,42,c)
+		text_at(caption,Vector2(size.x*0.5,size.y-98-pad),17,c,0,FONT,3)
 	if b.notice_t>0:
-		text_at(b.notice,Vector2(size.x*0.5,size.y-63-pad),24,fade(GOLD,minf(1,b.notice_t*2)),0,TITLE,5)
+		var hero_y=origin.y+b.pos.y*zoom
+		var notice_y=108.0 if b.boss and hero_y>size.y*0.42 else size.y-63-pad
+		text_at(b.notice,Vector2(size.x*0.5,notice_y),23,fade(GOLD,minf(1,b.notice_t*2)),0,TITLE,5)
 	elif b.message_t>0:
 		var loc=Vector2(size.x*0.5,size.y-54-pad)
 		var w=FONT.get_string_size(b.message,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+40
@@ -479,21 +583,25 @@ func modal():
 		text_at("Sổ tay pháp sư",c-Vector2(0,231),36,GOLD,0,TITLE)
 		separator(c-Vector2(0,192),195)
 		var help = [
-			["joystick","Di chuyển","Kéo bên trái hoặc dùng WASD. Chạm nhiệm vụ để xem bản đồ."],
-			["staff","Skill 2 · J","Giữ để bắn mục tiêu gần nhất. Mỗi lần trúng hồi 4 mana."],
-			["arc","Skill 3 · I","Đòn quét hình quạt, đánh nhiều quái phía trước. Tốn 14 mana."],
-			["fireball","Skill 4 · K","Tốn 24 mana. Gây sát thương lên các mục tiêu đứng gần nhau."],
-			["ward","Skill 5 · Q","Tốn 20 mana. Hấp thụ tối đa 95 sát thương trong 4,8 giây."],
-			["dash","Skill 1 · Space","Kéo nút tới nơi muốn lướt. Tầm tối đa 153 đơn vị."],
-			["nova","Skill 6 · L","Kéo vòng tới nơi muốn nổ. Vùng nổ bán kính 246; tốn 72 mana."],
-			["core","Lõi thạch anh","Hạ 5 quái để gọi hộ vệ. Đánh bại nó rồi nhặt lõi để thắng."]
+			["joystick","Di chuyển","Kéo bên trái hoặc dùng WASD. Hạ 5 quái, đánh bại hộ vệ rồi nhặt lõi."],
+			["bolt","Đánh thường · J","Giữ để bắn liên tục, kéo để đổi hướng. Trúng đích hồi 4 MP."],
+			["ember","Skill 1 · Tụ lửa · F","Giữ để tụ, kéo để ngắm, thả để bắn. Tụ càng lâu nổ càng lớn. 32 MP."],
+			["dash","Skill 2 · Lướt · Space","Chạm để né hoặc kéo tới điểm muốn lướt. Có thể hủy tụ lửa."],
+			["arc","Skill 3 · Hỏa liên · I","Gây một loạt vụ nổ hình quạt ở phía trước. 14 MP."],
+			["fire","Skill 4 · Cầu lửa · K","Bắn nhanh một quả cầu tự đuổi theo mục tiêu rồi nổ. 24 MP."],
+			["ward","Skill 5 · Khiên · Q","Hấp thụ 95 sát thương trong 4,8 giây. 20 MP."],
+			["nova","Skill 6 · Explosion · L","Kéo chọn tâm của một vụ nổ lớn. Sau đó nhân vật kiệt sức. 72 MP."],
+			["meteor","Skill 7 · Mưa thiên thạch · U","Kéo chọn vùng mưa. Mỗi vòng đỏ báo trước một điểm rơi. 50 MP."]
 		]
 		for i in help.size():
-			var q=c+Vector2(-318,-180+i*49)
-			icon(help[i][0],q,47 if i!=7 else 42)
-			text_at(help[i][1],q+Vector2(44,-11),18,GOLD,-1)
-			text_at(help[i][2],q+Vector2(44,12),16,CREAM,-1)
-		button("return","Đã hiểu",c+Vector2(0,230),212,52,true)
+			var q=c+Vector2(-329,-164+i*44)
+			if i==0:
+				icon("joystick",q,41)
+			else:
+				spell_icon(help[i][0],q,41,false,true)
+			text_at(help[i][1],q+Vector2(36,-9),16,GOLD,-1)
+			text_at(help[i][2],q+Vector2(36,10),15,CREAM,-1)
+		button("return","Đã hiểu",c+Vector2(0,242),212,48,true)
 		return
 	panel(c,Vector2(488,487))
 	var heading={"pause":"Tạm dừng","options":"Cài đặt","won":"Chiến thắng","lost":"Thất bại"}[page]

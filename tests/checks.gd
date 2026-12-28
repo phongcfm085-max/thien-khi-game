@@ -112,6 +112,76 @@ func _init():
 		b.tick(DT,Vector2.ZERO,true)
 		b.sounds.clear()
 	expect(b.damage_dealt>=54 and b.cooldown.bolt>0,"Holding basic spell repeatedly fires on cooldown")
+	check_orb()
+	check_rain()
 	print(count," checks, ",fails," failures")
 	quit(1 if fails else 0)
 
+
+func check_orb():
+	var damage=[]
+	for frames in [1,85]:
+		var b=Battle.new(203)
+		b.enemies.clear()
+		var e=b.spawn(1,b.pos+Vector2(200,0))
+		expect(b.begin_charge(),"Skill 1 can start on press")
+		run_frames(b,frames)
+		expect(b.shots.is_empty() and b.cooldown.ember==0 and e.hp==126,"Holding does not fire or start cooldown")
+		b.charge_held=false
+		run_frames(b,12)
+		expect(b.shots.size()==1 and b.shots[0].orb and b.cooldown.ember>0,"Release launches exactly one orb")
+		run_frames(b,48)
+		damage.append(126-e.hp)
+		expect(b.effects.any(func(f):return f.name=="scorch") and b.shots.is_empty(),"Orb bursts on contact")
+	expect(damage[0]>0 and damage[1]>damage[0],"Holding longer deals more damage")
+	var b=Battle.new(204)
+	b.mp=31
+	expect(not b.begin_charge() and b.mp==31 and b.queue=="","Insufficient MP prevents charging")
+	b.mp=100
+	b.begin_charge()
+	run_frames(b,36)
+	b.move_dash_to(b.pos+Vector2(80,0))
+	run_frames(b,30)
+	expect(b.mp==100 and b.cooldown.ember==0 and b.shots.is_empty(),"Dashing cancels and refunds a held cast")
+	b.begin_charge()
+	run_frames(b,12)
+	b.hurt_hero(5,b.pos-Vector2.RIGHT)
+	run_frames(b,30)
+	expect(b.hp==145 and b.mp==100 and not b.fired and b.shots.is_empty(),"A hit during charge cancels without a stray shot")
+
+func check_rain():
+	var b=Battle.new(205)
+	b.enemies.clear()
+	var point=Vector2(632,551)
+	var inside=b.spawn(1,point+Vector2(48,0))
+	var outside=b.spawn(1,point-Vector2(51,0))
+	expect(b.cast_world("meteor",point) and b.mp==50 and b.cooldown.nova==0,"Rain uses its own mana and cooldown")
+	run_frames(b,24)
+	expect(b.meteors.size()==24 and b.meteors[0].p==point,"Rain marks the selected point and surrounding area")
+	var unique={}
+	for m in b.meteors:
+		unique[m.p]=true
+	expect(unique.size()==24 and b.meteors[0].left>b.FALL_TIME,"Each rock has a distinct mark before the fall")
+	run_frames(b,39)
+	expect(b.damage_dealt==0 and b.meteors[0].left>0 and b.meteors[0].left<b.FALL_TIME,"Falling meteors cause no early damage")
+	run_frames(b,6)
+	expect(inside.hp==58 and outside.hp==126 and b.meteors.size()==23,"First impact only hits inside the red boundary")
+	expect(b.effects.any(func(f):return f.name=="crater" and f.p==point) and b.flash==0,"Individual impacts leave a crater without the Explosion flash")
+	var old_pos=b.pos
+	var next_mark=b.meteors[3].p
+	run_frames(b,12,Vector2.RIGHT)
+	expect(b.pos.x>old_pos.x and b.meteors.any(func(m):return m.p==next_mark),"Marks stay still when player resumes running")
+	expect(not b.cast_world("nova",point) and b.cooldown.nova==0,"Separate cooldown does not waive the Explosion mana cost")
+	b.drops.append({"p":b.pos,"name":"blue","time":0.45})
+	run_frames(b,1)
+	expect(b.cast_world("nova",point) and b.meteors.size()>0,"A mana pickup enables Explosion while the shower continues")
+	run_frames(b,86)
+	expect(b.meteors.size()>0 and b.effects.any(func(f):return f.name=="pillar"),"Explosion produces a single pillar during rain")
+	run_frames(b,160)
+	expect(b.meteors.is_empty() and b.effects.all(func(f):return f.name!="falling_hit"),"All meteors finish and expire")
+	b=Battle.new(206)
+	var bounded=true
+	for corner in [Vector2(68,79),Vector2(1276,685),Vector2(68,685),Vector2(1276,79)]:
+		for i in b.RAIN_PATTERN.size():
+			bounded=bounded and Rect2(45,60,1254,645).has_point(b.mark_position(corner,i))
+	expect(bounded,"Aim near any corner keeps all marks on the field")
