@@ -34,6 +34,12 @@ var buffered=""
 var buffer_time=0.0
 var walk=false
 var fully_charged=false
+var feather=0.0
+var primed=false
+var hit_beat=0
+var series=0
+var hit_series=-1
+var pet=Vector2.ZERO
 
 func charging(b) -> bool:
 	return active and b.action in HOLD and not b.fired
@@ -118,6 +124,7 @@ func counter(b) -> bool:
 	b.invincible=0.43
 	b.mp=minf(100,b.mp+12)
 	add_heat(b,19)
+	feather=5.2
 	b.sound("counter")
 	b.number(b.pos,"PHẢN ĐÒN",AZURE,true,true)
 	b.fx("flare_ring",b.pos,0.44,278,AZURE)
@@ -161,6 +168,7 @@ func cast(b,key:String,point:Vector2=Vector2.ZERO) -> bool:
 	b.target={}
 	charge=0.0
 	fully_charged=false
+	primed=key=="ember" and feather>0
 	b.charge_dir=Vector2.ZERO
 	if key in ["ember","nova"]:
 		# Reserve nothing until release. A roll, tag, hit or pause cancels cleanly.
@@ -176,6 +184,7 @@ func cast(b,key:String,point:Vector2=Vector2.ZERO) -> bool:
 	match key:
 		"bolt":
 			streak=(streak%3)+1 if chain>0 else 1
+			if streak==1: series+=1
 			chain=0.79
 			b.target=b.nearest(220)
 			b.point_shot(b.bolt_dir)
@@ -213,7 +222,7 @@ func throw_bolt(b,kind:String,angle:float=0.0,lock={}):
 	var reach=235 if kind=="jab" else 340 if kind=="fist" else 490
 	var v=450 if kind=="jab" else 412 if kind=="fist" else 308
 	bolts.append({"kind":kind,"p":b.pos+dir*10,"dir":dir,"left":float(reach),
-		"speed":v,"age":0.0,"power":charge,"beat":streak,"lock":lock})
+		"speed":v,"age":0.0,"power":charge,"series":series,"blue":primed and kind=="fist","beat":streak,"lock":lock})
 
 func tick_bolts(b,dt:float):
 	for i in range(bolts.size()-1,-1,-1):
@@ -241,6 +250,14 @@ func tick_bolts(b,dt:float):
 		match f.kind:
 			"jab":
 				if target:
+					if f.series!=hit_series:
+						hit_series=f.series
+						hit_beat=0
+					hit_beat=f.beat if f.beat==hit_beat+1 else 0
+					if hit_beat==3:
+						feather=5.2
+						b.sound("charged")
+						b.fx("flare_ring",target.p,0.28,88,AZURE)
 					damage(b,target,[12,14,23][f.beat-1])
 					b.mp=minf(100,b.mp+3.0)
 					b.fx("cinders",target.p,0.23,48 if f.beat==3 else 32)
@@ -264,7 +281,7 @@ func update_hold(b):
 	if b.fired:
 		if b.elapsed-release_at>0.32: b.enter("idle")
 		return
-	charge=minf(1.0,b.elapsed/HOLD[b.action])
+	charge=1.0 if primed else minf(1.0,b.elapsed/HOLD[b.action])
 	if solar:
 		var point=cursor if cursor!=Vector2.ZERO else goal
 		goal=limit_point(b,point,345)
@@ -288,6 +305,7 @@ func update_hold(b):
 			"start":b.pos-Vector2(0,72+charge*27)})
 	else:
 		throw_bolt(b,"fist")
+		if primed: feather=0.0
 		b.shake=maxf(b.shake,1+charge*2)
 		b.fx("flare_ring",b.pos+b.face*24-Vector2(0,24),0.2,53,FIRE)
 
@@ -373,6 +391,12 @@ func control(b,dt:float,move:Vector2,hold:bool):
 			b.trail=0.123
 
 func tick(b,dt:float):
+	feather=maxf(0,feather-dt)
+	if active:
+		var side=1 if b.face.x>=0 else -1
+		var perch=b.action=="idle" and sin(b.ticks*1.4)>0.25
+		var dest=b.pos+Vector2(side*(18 if perch else -30),-42 if perch else -52+sin(b.ticks*5)*4)
+		pet=dest if pet.distance_to(dest)>125 else pet.lerp(dest,1-exp(-dt*11))
 	switch_cd=maxf(0,switch_cd-dt)
 	for k in bench: bench[k]=maxf(0,bench[k]-dt)
 	saved_time=maxf(0,saved_time-dt)

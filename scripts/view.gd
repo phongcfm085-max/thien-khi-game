@@ -1,6 +1,8 @@
 extends Node2D
 const Battle = preload("res://scripts/battle.gd")
 const Forest = preload("res://scripts/forest.gd")
+const ARENA_BG=preload("res://assets/sky.png")
+const LION=preload("res://assets/lion.png")
 const LAND = preload("res://assets/forest.png")
 const COVER = preload("res://assets/cover.png")
 const ATLAS = preload("res://assets/interface.png")
@@ -152,6 +154,13 @@ func screen_transform():
 	draw_set_transform(Vector2.ZERO)
 
 func ground():
+	if b.wave:
+		draw_texture_rect(ARENA_BG,Rect2(Vector2.ZERO,Forest.SIZE),false)
+		for i in 32:
+			var q=fposmod(b.ticks*0.22+i*0.61,1)
+			var p=Vector2(140+fposmod(i*157.6+18*sin(q*6+i),1064),643-450*q)
+			diamond(p,1.6,fade(GOLD,0.72*sin(q*PI)))
+		return
 	draw_texture_rect(LAND,Rect2(Vector2.ZERO,Forest.SIZE),false,Color(1.09,1.10,1.09))
 	# Replace the far corner of the frame with a foreground grove.
 	icon("canopy",Vector2(1287,715),157,Color("acc2c9"))
@@ -336,6 +345,12 @@ func paint_hero():
 					ellipse(at,1+u*1.8,1+u*2,fade(CREAM,0.78*(1-u)))
 
 func paint_enemy(e:Dictionary):
+	if b.wave and e.kind==2:
+		var id=int(e.timer*9)%8
+		if e.mode=="swing":
+			id=8+clampi(int(4*e.timer/e.windup),0,3) if not e.struck else 12+clampi(int((e.timer-e.windup)*11),0,3)
+		cut(LION,id%4,id/4,LION.get_size()/4,e.p-Vector2(0,42),Vector2.ONE*116,Color(1.35,0.85,1.12) if b.phase==2 else WHITE,e.look.x<0)
+		return
 	var k:int=e.kind
 	var row=1+5*k
 	var i=int(e.timer/0.11)%8
@@ -402,6 +417,7 @@ func telegraph(p:Vector2,r:float,a:float,big:bool):
 
 func objects():
 	var queue=[{"id":"hero","y":b.pos.y},{"id":"chest","y":Forest.CHEST.y},{"id":"altar","y":Forest.SHRINE.y}]
+	if b.wave: queue.resize(1)
 	for e in b.enemies:
 		queue.append({"id":"mob","y":e.p.y,"actor":e})
 		if e.hp>0:
@@ -455,6 +471,7 @@ func objects():
 				icon("altar",Forest.SHRINE-Vector2(0,28),60)
 				if b.shrine_cd<=0:
 					aura(Forest.SHRINE-Vector2(0,33),68,Color(0.14,1,1,0.36+0.12*sin(t*3)))
+	if b.wave: return
 	# Draw the upper part of the stone arch over passing actors.
 	if b.pos.y<321 and absf(b.pos.x-672)<68 and not (b.boss and b.boss.hp>0):
 		draw_texture_rect_region(LAND,Rect2(637,242,72,39),Rect2(1274,484,144,78),Color(1.09,1.1,1.09,0.66))

@@ -107,8 +107,9 @@ func switch_hero():
 	charge_key=0
 	start_ace=b.ace.active
 
-func begin():
+func begin(arena=false):
 	b=Battle.new()
+	if arena: b.arena_round()
 	if start_ace: b.ace.active=true
 	clean_input()
 	page="game"
@@ -130,7 +131,18 @@ func change(cmd:String):
 		audio.enable(audio.enabled)
 	audio.play("tap")
 	match cmd:
-		"start": begin()
+		"start": begin(page in ["won","lost"] and b.wave>0)
+		"arena": begin(true)
+		"gift0","gift1":
+			if b.state=="boon":
+				if b.wave==1:
+					if cmd=="gift0": b.opened=true
+					else: b.drain=true
+				elif cmd=="gift0": b.pace=1.4
+				else: b.hp=b.MAX_HP
+				b.arena_round()
+				page="game"
+				camera_step(0,true)
 		"pause": page="pause"
 		"continue": page="game"
 		"help","options","map":
@@ -354,7 +366,7 @@ func _physics_process(dt):
 	if b.state!="playing":
 		clean_input()
 		page=b.state
-		if page=="won" and (best<=0 or b.ticks<best):
+		if page=="won" and not b.wave and (best<=0 or b.ticks<best):
 			best=b.ticks
 			new_record=true
 			save_settings()
@@ -438,9 +450,10 @@ func cover():
 	separator(Vector2(x,y-26),168)
 	text_at("R Ừ N G   C Ổ   N G Ữ",Vector2(x,y+7),21,GOLD,0,FONT,5)
 	button("start","VÀO RỪNG",Vector2(x,y+105),290,65,true)
-	button("help","Hướng dẫn",Vector2(x,y+181),245,51)
+	button("arena","ĐẤU TRƯỜNG",Vector2(x,y+173),290,54)
+	button("help","Hướng dẫn",Vector2(x,y+235),220,44)
 	if best>0:
-		text_at("Kỷ lục    "+fmt(best),Vector2(x,y+238),17,CREAM)
+		text_at("Kỷ lục    "+fmt(best),Vector2(x,y+278),17,CREAM)
 	var pick=Vector2(size.x-edge-147,size.y-55)
 	frame(Rect2(pick-Vector2(141,36),Vector2(282,72)),Color("111526ed"),GOLD,14,2)
 	if start_ace: AceArt.icon(self,0,pick+Vector2(-100,0),60)
@@ -571,6 +584,7 @@ func hud():
 	var objective="Diệt quái   %d/5" % mini(5,b.killed)
 	if b.phase>0:
 		objective="Hạ hộ vệ" if b.heart==Vector2.ZERO else "Nhặt lõi"
+	if b.wave: objective="Đợt %d/3   •   %d/10"%[b.wave,b.killed]
 	var q=Vector2(rx-271,22)
 	frame(Rect2(q,Vector2(198,50)),Color("101525df"),Color("c39757"),9,1.6)
 	diamond(q+Vector2(24,25),12,GOLD)
@@ -579,7 +593,7 @@ func hud():
 	text_at(objective,q+Vector2(46,25),18,CREAM,-1)
 	buttons.map=Rect2(q-Vector2(4,7),Vector2(207,65))
 	if b.boss and b.boss.hp>0:
-		text_at("Hộ vệ thạch anh",Vector2(size.x*0.5,32),23,CREAM,0,TITLE,5)
+		text_at("Lân Vương" if b.wave else "Hộ vệ thạch anh",Vector2(size.x*0.5,32),23,CREAM,0,TITLE,5)
 		hud_meter(Vector2(size.x*0.5-155,55),310,18,float(b.boss.hp)/b.boss.maxhp,Color("7834aa"),Color("c379e5"),str(b.boss.hp)+" / "+str(b.boss.maxhp))
 		for sign_ in [-1,1]:
 			diamond(Vector2(size.x*0.5+sign_*162,64),8,GOLD)
@@ -602,6 +616,10 @@ func hud():
 	for name in SLOTS:
 		if name!="use" or b.interaction()!="":
 			skill(name)
+	if b.ace.active and b.ace.feather>0 and b.cooldown.ember<=0:
+		var hot=skill_center("ember")
+		draw_arc(hot,48,-PI/2,-PI/2+TAU*b.ace.feather/5.2,48,BLUE,3,true)
+		text_at("ẤN PHƯỢNG",hot-Vector2(0,57),15,BLUE)
 	if aim_pointer!=-99 and not (b.ace.active and aim_skill=="nova"):
 		var c=Color("ffb749") if aim_skill in ["nova","meteor"] else Color("8eeaff")
 		var screen=origin+aim_world*zoom
@@ -642,11 +660,11 @@ func hud():
 
 func map_panel(center:Vector2):
 	panel(center,Vector2(814,583))
-	text_at("Rừng Cổ Ngữ",center-Vector2(0,248),33,CREAM,0,TITLE)
+	text_at("Đấu trường" if b.wave else "Rừng Cổ Ngữ",center-Vector2(0,248),33,CREAM,0,TITLE)
 	var s=Vector2(688,387)
 	var p=center-s*0.5-Vector2(0,18)
 	draw_rect(Rect2(p-Vector2(2,2),s+Vector2(4,4)),GOLD)
-	draw_texture_rect(LAND,Rect2(p,s),false,Color("c0cacf"))
+	draw_texture_rect(ARENA_BG if b.wave else LAND,Rect2(p,s),false,Color("c0cacf"))
 	var factor=s.x/Forest.SIZE.x
 	var here=p+b.pos*factor
 	for e in b.enemies:
@@ -656,8 +674,8 @@ func map_panel(center:Vector2):
 			diamond(loc,7,Color("ff5a48") if e.kind!=2 else Color("cf9bff"))
 	if b.heart!=Vector2.ZERO:
 		icon("core",p+b.heart*factor,35)
-	icon("altar",p+Forest.SHRINE*factor,34)
-	icon("open" if b.opened else "chest",p+Forest.CHEST*factor,25)
+	if not b.wave: icon("altar",p+Forest.SHRINE*factor,34)
+	if not b.wave: icon("open" if b.opened else "chest",p+Forest.CHEST*factor,25)
 	draw_circle(here,10,INK)
 	draw_circle(here,7,BLUE)
 	draw_arc(here,13+sin(t*3)*2,0,TAU,24,BLUE,2.1)
@@ -700,6 +718,13 @@ func modal():
 			text_at("Đốt địch để tích nhiệt. Đầy thanh sẽ vào Lam hỏa trong 6 giây, tăng 25% sát thương.",c+Vector2(0,205),14,BLUE)
 		button("return","Đã hiểu",c+Vector2(0,248),212,44,true)
 		return
+	if page=="boon":
+		panel(c,Vector2(680,380))
+		text_at("Qua đợt %d   •   Chọn một ấn"%b.wave,c-Vector2(0,122),32,GOLD,0,TITLE)
+		button("gift0","Hỏa ấn   •   +25% sát thương" if b.wave==1 else "Phong ấn   •   Hồi chiêu nhanh 40%",c-Vector2(0,33),520,67,true)
+		button("gift1","Huyết ấn   •   Hút máu khi đánh" if b.wave==1 else "Sinh ấn   •   Hồi đầy máu",c+Vector2(0,59),520,67)
+		text_at("Hồi đầy MP khi vào đợt tiếp theo",c+Vector2(0,133),17,BLUE)
+		return
 	panel(c,Vector2(488,487))
 	var heading={"pause":"Tạm dừng","options":"Cài đặt","won":"Chiến thắng","lost":"Thất bại"}[page]
 	text_at(heading,c-Vector2(0,175),40,GOLD,0,TITLE)
@@ -724,8 +749,8 @@ func modal():
 			AceArt.icon(self,0,c-Vector2(0,74),73)
 		else:
 			icon("portrait",c-Vector2(0,74),73)
-		text_at(("Kỷ lục mới!" if new_record else "Đã thu hồi Lõi thạch anh") if won else "Hãy né khi vòng đỏ sắp khép kín",c-Vector2(0,9),20,BLUE if won else CREAM)
-		text_at("%s    •    %d/6 quái    •    %d liên kích" % [fmt(b.ticks),b.killed,b.best_combo],c+Vector2(0,36),18,CREAM)
+		text_at(("Kỷ lục mới!" if new_record else "Đã hạ Lân Vương" if b.wave else "Đã thu hồi Lõi thạch anh") if won else "Hãy né khi vòng đỏ sắp khép kín",c-Vector2(0,9),20,BLUE if won else CREAM)
+		text_at("%s    •    %d/%d quái    •    %d liên kích" % [fmt(b.ticks),b.killed,10 if b.wave else 6,b.best_combo],c+Vector2(0,36),18,CREAM)
 		button("start","Chơi lại",c+Vector2(0,110),270,59,true)
 		button("title","Màn hình chính",c+Vector2(0,179),268,50)
 

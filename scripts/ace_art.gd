@@ -128,6 +128,8 @@ static func pose(b,d:int,frame:int) -> Array:
 		"hit": return ["walkback",8+frame,flip] if frame<4 else [rest,base+frame,flip]
 		"dead": return ["walkback",8+frame,flip]
 		"jab","fist":
+			if b.action=="jab" and a.streak==2: return ["spin",frame,b.face.x<0]
+			if b.action=="jab" and a.streak==3: return ["spin",8+frame,b.face.x<0]
 			if b.velocity.length()>5 and not (b.action=="fist" and b.fired):
 				# Keep the opposite foot passing while throwing a punch.
 				var step=int(b.anim)%8
@@ -180,7 +182,11 @@ static func hero(c):
 		wisps(c,p,20,52,9,BLUE)
 	if a.charging(b) or b.action in ["rush","parry","flock"]:
 		c.aura(p-Vector2(0,21),87,c.fade(fire,0.49))
+	if a.overdrive>0: effect(c,5,timing(b),p-Vector2(0,30),94,0.77,1.0,BLUE)
 	sprite(c,pose(b,c.hero_row(b.face),timing(b)),p,tint)
+	if b.hp>0 and not a.pet.is_zero_approx():
+		effect(c,5,int(b.ticks*14)%8,a.pet,31,0.95,1.0,BLUE if a.feather>0 else WHITE)
+		if a.feather>0: c.draw_arc(a.pet,16,0,TAU,24,BLUE,1.2)
 
 static func mark(c,p:Vector2,r:float,q:float,opacity:float=1.0):
 	# Red stays on the damage boundary. The moving inner ring times the hit.
@@ -270,7 +276,10 @@ static func effects(c):
 	for f in a.bolts:
 		var p=f.p-Vector2(0,18)
 		var w=50+48*f.power if f.kind=="fist" else 42 if f.beat==3 else 32
-		if f.kind=="bird":
+		if f.blue:
+			c.aura(p,111,c.fade(BLUE,0.8))
+			rotate_fx(c,5,int(f.age*21),p,f.dir.angle()+PI*0.5,84,1,1,BLUE)
+		elif f.kind=="bird":
 			p.y-=7+sin(f.age*18)*4.0
 			c.aura(p,58,Color("ff7b29c0"))
 			rotate_fx(c,5,int(f.age*21),p,f.dir.angle()+PI*0.5,54)

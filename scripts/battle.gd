@@ -27,6 +27,9 @@ const REACH = 237.0
 const PALETTE = [Color("b9fb72"),Color("ffc689"),Color("8fedff")]
 const RANKS = ["Slime rêu", "Dã thú", "Hộ vệ thạch anh"]
 var map = Forest.new()
+var wave=0
+var drain=false
+var pace=1.0
 var pos = Forest.START
 var face = Vector2.RIGHT
 var velocity = Vector2.ZERO
@@ -152,6 +155,7 @@ func nearest(limit:float,visible:bool=true) -> Dictionary:
 	return found
 
 func interaction() -> String:
+	if wave: return ""
 	if not opened and pos.distance_to(Forest.CHEST) < 56.0:
 		return "chest"
 	if shrine_cd <= 0 and pos.distance_to(Forest.SHRINE) < 58.0:
@@ -421,6 +425,7 @@ func hurt_enemy(e:Dictionary,amount:int,strong:bool,burn:bool=false):
 	if e.hp<=0:
 		return
 	var dmg = roundi(amount*(1.25 if opened else 1.0))
+	if drain and combo%4==0: hp=mini(MAX_HP,hp+5)
 	combo += 1
 	best_combo = maxi(combo,best_combo)
 	combo_time = 2.25
@@ -442,7 +447,12 @@ func hurt_enemy(e:Dictionary,amount:int,strong:bool,burn:bool=false):
 		killed += 1
 		sound("break")
 		sparks(e.p,14,PALETTE[e.kind])
-		if e.kind<2:
+		if wave:
+			if not nearest(3000,false):
+				hazards.clear()
+				state="won" if wave==3 else "boon"
+				sound("win" if wave==3 else "pickup")
+		elif e.kind<2:
 			drops.append({"p":e.p,"name":"red" if killed%2==1 else "blue","time":0.0})
 			if killed == 5:
 				boss_start = 1.3
@@ -454,7 +464,7 @@ func hurt_enemy(e:Dictionary,amount:int,strong:bool,burn:bool=false):
 			toast("Nhặt Lõi thạch anh để hoàn thành",3.8)
 	elif e.kind==2 and phase==1 and e.hp<=e.maxhp/2.0:
 		phase = 2
-		notice = "Thạch anh nổi giận"
+		notice = "Lân Vương cuồng nộ" if wave else "Thạch anh nổi giận"
 		notice_t = 1.9
 		fx("halo",e.p,0.56,166,Color("be95ff"))
 		sound("warn")
@@ -579,7 +589,7 @@ func tick_hero(dt:float,move:Vector2,holding:bool):
 	elapsed += dt
 	invincible = maxf(0.0,invincible-dt)
 	for k in cooldown:
-		cooldown[k] = maxf(0,cooldown[k]-dt)
+		cooldown[k] = maxf(0,cooldown[k]-dt*pace)
 	if hp<=0:
 		if elapsed>=1.3:
 			state="lost"
@@ -890,3 +900,29 @@ func raise_ward():
 	sound("light")
 	toast("Khiên ma pháp đã bật",1.4)
 
+
+func arena_round():
+	if wave==0: map=preload("res://scripts/arena.gd").new()
+	wave+=1
+	state="playing"
+	for list in [enemies,hazards,shots,meteors,drops,effects,numbers,ace.bolts,ace.marks,ace.pools]: list.clear()
+	pos=map.CENTER+Vector2(-62,30)
+	enter("idle")
+	target={}
+	mp=100
+	velocity=Vector2.ZERO
+	knock=Vector2.ZERO
+	invincible=0.65
+	for key in cooldown: cooldown[key]=0
+	var kinds=[[0,0,0,1],[1,1,0,0,1],[2]][wave-1]
+	for i in kinds.size():
+		var point=map.CENTER+Vector2.from_angle(i*TAU/kinds.size()-0.7)*Vector2(180,100)
+		var e=spawn(kinds[i],point)
+		e.alert=true
+		e.hp=[85,175,970][e.kind]
+		e.maxhp=e.hp
+		if e.kind==2:
+			boss=e
+			phase=1
+	notice=["Cổng trời","Bão tinh thạch","Lân Vương"][wave-1]
+	notice_t=1.6
