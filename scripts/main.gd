@@ -23,6 +23,7 @@ var audio = Soundstage.new()
 var page = "title"
 var back_to = "title"
 var best = 0.0
+var arena_best=0.0
 var new_record=false
 var stick_id=-99
 var shot_starts={}
@@ -47,8 +48,8 @@ var start_ace=false
 const ACE_ICONS={"bolt":1,"ember":2,"dash":3,"arc":4,"fire":5,"ward":6,"nova":7,"meteor":8}
 const ACE_HELP=[
 	["joystick","Đổi tướng · C","Chạm chân dung ĐỔI cạnh thanh máu. Hai tướng chung HP và MP, hồi chiêu riêng."],
-	["bolt","Đánh thường · J","Giữ để đấm liên hoàn. Kéo để ngắm. Mỗi đòn trúng hồi 3 MP và gây cháy."],
-	["ember","Skill 1 · Hỏa quyền · F","Giữ 1,4 giây, kéo chọn hướng, thả để đấm. Tụ đầy để lại biển lửa. 22 MP."],
+	["bolt","Đánh thường · J","Giữ để đấm, đá rồi móc lên. Trúng cả ba đòn để nhận Ấn phượng."],
+	["ember","Skill 1 · Hỏa quyền · F","Giữ 1,4 giây hoặc dùng Ấn phượng để bắn đủ lực ngay. 22 MP."],
 	["dash","Skill 2 · Hỏa tốc · Space","Lướt qua địch, đốt đường chạy. Lướt hủy tụ lực mà không mất MP."],
 	["arc","Skill 3 · Lốc xích viêm · I","Xoay người đá ba lượt. Kéo cần để di chuyển trong lúc xoay. 14 MP."],
 	["fire","Skill 4 · Tam điểu · K","Ba chim lửa tìm mục tiêu, tự đổi hướng khi địch bị hạ. 18 MP."],
@@ -66,6 +67,7 @@ func _ready():
 		shake_on=settings.get_value("settings","shake",true)
 		weather=settings.get_value("settings","weather",true)
 		best=settings.get_value("stats","best",0.0)
+		arena_best=settings.get_value("stats","arena_best",0.0)
 		guide_seen=settings.get_value("settings","guide",false)
 	mobile = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 	size=get_viewport_rect().size
@@ -79,6 +81,7 @@ func save_settings():
 	settings.set_value("settings","weather",weather)
 	settings.set_value("settings","guide",guide_seen)
 	settings.set_value("stats","best",best)
+	settings.set_value("stats","arena_best",arena_best)
 	settings.save(SETTINGS_FILE)
 
 func clean_input():
@@ -265,7 +268,7 @@ func drag(id:int,p:Vector2):
 				limit=345.0 if aim_skill=="nova" else 320.0
 			if b.pos.distance_to(world)>limit:
 				world=b.pos+b.pos.direction_to(world)*limit
-			aim_world=world.clamp(Vector2(68,79),Vector2(1276,685))
+			aim_world=b.map.slide(b.pos,world-b.pos) if b.wave else world.clamp(Vector2(68,79),Vector2(1276,685))
 			if b.ace.active and aim_skill=="nova": b.ace.cursor=aim_world
 	elif id==stick_id:
 		var d=(p-stick_start)/56.0
@@ -310,7 +313,9 @@ func _input(event):
 				b.charge_held=false
 				charge_key=0
 			return
-		if k in [KEY_ESCAPE,KEY_P]:
+		if page=="boon" and k in [KEY_1,KEY_2]:
+			change("gift0" if k==KEY_1 else "gift1")
+		elif k in [KEY_ESCAPE,KEY_P]:
 			escape()
 		elif k==KEY_ENTER:
 			if page in ["title","won","lost"]:
@@ -366,8 +371,10 @@ func _physics_process(dt):
 	if b.state!="playing":
 		clean_input()
 		page=b.state
-		if page=="won" and not b.wave and (best<=0 or b.ticks<best):
-			best=b.ticks
+		var record=arena_best if b.wave else best
+		if page=="won" and (record<=0 or b.ticks<record):
+			if b.wave: arena_best=b.ticks
+			else: best=b.ticks
 			new_record=true
 			save_settings()
 
@@ -452,8 +459,11 @@ func cover():
 	button("start","VÀO RỪNG",Vector2(x,y+105),290,65,true)
 	button("arena","ĐẤU TRƯỜNG",Vector2(x,y+173),290,54)
 	button("help","Hướng dẫn",Vector2(x,y+235),220,44)
-	if best>0:
-		text_at("Kỷ lục    "+fmt(best),Vector2(x,y+278),17,CREAM)
+	if best>0 or arena_best>0:
+		var records=[]
+		if best>0: records.append("Rừng "+fmt(best))
+		if arena_best>0: records.append("Đấu trường "+fmt(arena_best))
+		text_at("   •   ".join(records),Vector2(x,y+278),17,CREAM)
 	var pick=Vector2(size.x-edge-147,size.y-55)
 	frame(Rect2(pick-Vector2(141,36),Vector2(282,72)),Color("111526ed"),GOLD,14,2)
 	if start_ace: AceArt.icon(self,0,pick+Vector2(-100,0),60)
@@ -705,7 +715,8 @@ func modal():
 			["nova","Skill 6 · Explosion · L","Kéo chọn tâm của một vụ nổ lớn. Sau đó nhân vật kiệt sức. 72 MP."],
 			["meteor","Skill 7 · Mưa thiên thạch · U","Kéo chọn vùng mưa. Mỗi vòng đỏ báo trước một điểm rơi. 50 MP."]
 		]
-		if b.ace.active: help=ACE_HELP
+		if b.ace.active: help=ACE_HELP.duplicate(true)
+		if b.wave: help[0][2]="Vượt 3 đợt, chọn ấn sau mỗi đợt và đánh bại Lân Vương."
 		for i in help.size():
 			var q=c+Vector2(-329,-164+i*44)
 			if i==0:
@@ -722,7 +733,7 @@ func modal():
 		panel(c,Vector2(680,380))
 		text_at("Qua đợt %d   •   Chọn một ấn"%b.wave,c-Vector2(0,122),32,GOLD,0,TITLE)
 		button("gift0","Hỏa ấn   •   +25% sát thương" if b.wave==1 else "Phong ấn   •   Hồi chiêu nhanh 40%",c-Vector2(0,33),520,67,true)
-		button("gift1","Huyết ấn   •   Hút máu khi đánh" if b.wave==1 else "Sinh ấn   •   Hồi đầy máu",c+Vector2(0,59),520,67)
+		button("gift1","Huyết ấn   •   Mỗi 4 lần trúng hồi 5 HP" if b.wave==1 else "Sinh ấn   •   Hồi đầy máu",c+Vector2(0,59),520,67)
 		text_at("Hồi đầy MP khi vào đợt tiếp theo",c+Vector2(0,133),17,BLUE)
 		return
 	panel(c,Vector2(488,487))

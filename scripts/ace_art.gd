@@ -10,6 +10,7 @@ const ICONS=preload("res://assets/ace_icons.png")
 const FLAMES=[preload("res://assets/ace_pyre.png"),preload("res://assets/ace_pyre2.png")]
 const SOLAR=[preload("res://assets/ace_solar.png"),preload("res://assets/ace_solar2.png")]
 const SHEETS={
+	"rising":preload("res://assets/ace_rising.png"),
 	"stroll":preload("res://assets/ace_stroll.png"),
 	"summon":preload("res://assets/ace_summon.png"),
 	"hold":preload("res://assets/ace_hold.png"),
@@ -25,9 +26,10 @@ const SHEETS={
 	"spin":preload("res://assets/ace_spin.png"),
 	"sun":preload("res://assets/ace_sun.png"),
 }
-const SCALE={"stroll":0.358,"summon":0.375,"hold":0.367,"run":0.354,"back":0.366,"walk":0.356,"walkback":0.375,"idle":0.358,"diagonal":0.364,"combo":0.358,"attack":0.377,"dash":0.398,"spin":0.375,"sun":0.38}
+const SCALE={"rising":0.38,"stroll":0.358,"summon":0.375,"hold":0.367,"run":0.354,"back":0.366,"walk":0.356,"walkback":0.375,"idle":0.358,"diagonal":0.364,"combo":0.358,"attack":0.377,"dash":0.398,"spin":0.375,"sun":0.38}
 # Stable hips and soles, including different margins on each row.
 const ANCHOR={
+	"rising":[Vector2(77,148),Vector2(77,148),Vector2(79,148),Vector2(81,149),Vector2(82,141),Vector2(77,136),Vector2(75,146),Vector2(78,149),Vector2(80,147),Vector2(80,148),Vector2(75,147),Vector2(72,148),Vector2(73,148),Vector2(73,148),Vector2(72,148),Vector2(71,148)],
 	"stroll":[Vector2(91,150),Vector2(92,150),Vector2(93,150),Vector2(92,150),Vector2(93,149),Vector2(92,148),Vector2(93,149),Vector2(93,149),
 		Vector2(85,149),Vector2(85,149),Vector2(85,149),Vector2(86,148),Vector2(85,149),Vector2(85,148),Vector2(84,149),Vector2(86,149)],
 	"summon":[Vector2(83,151),Vector2(83,151),Vector2(84,150),Vector2(79,150),Vector2(80,150),Vector2(76,150),Vector2(75,150),Vector2(79,150),
@@ -99,7 +101,7 @@ static func sprite(c,pose:Array,p:Vector2,tint:Color=WHITE):
 static func timing(b) -> int:
 	var a=b.ace
 	match b.action:
-		"idle": return int(b.ticks*6.5)%8
+		"idle": return mini(7,int(a.perch_phase()*5)) if a.perching() else int(b.ticks*6.5)%8
 		"run": return int(b.anim)%8
 		"hit": return mini(7,int(b.elapsed*8/0.30))
 		"dead": return mini(7,int(b.elapsed*8/0.85))
@@ -117,6 +119,8 @@ static func pose(b,d:int,frame:int) -> Array:
 	var base=0 if side else 8
 	var a=b.ace
 	match b.action:
+		"idle":
+			if a.perching(): return ["rising",8+frame,b.face.x<0]
 		"run":
 			if a.walk:
 				return ["walkback" if d==2 else "stroll",offset+frame,flip]
@@ -129,7 +133,7 @@ static func pose(b,d:int,frame:int) -> Array:
 		"dead": return ["walkback",8+frame,flip]
 		"jab","fist":
 			if b.action=="jab" and a.streak==2: return ["spin",frame,b.face.x<0]
-			if b.action=="jab" and a.streak==3: return ["spin",8+frame,b.face.x<0]
+			if b.action=="jab" and a.streak==3: return ["rising",frame,b.face.x<0]
 			if b.velocity.length()>5 and not (b.action=="fist" and b.fired):
 				# Keep the opposite foot passing while throwing a punch.
 				var step=int(b.anim)%8
@@ -159,6 +163,7 @@ static func pose(b,d:int,frame:int) -> Array:
 	return [rest,base+frame,flip]
 
 static func height(b) -> float:
+	if b.action=="jab" and b.ace.streak==3: return 12*sin(PI*smoothstep(0.08,0.29,b.elapsed))
 	if b.action=="dive":
 		return sin(PI*smoothstep(0.1,0.68,b.elapsed))*86.0
 	if b.action=="spin": return 12*sin(PI*b.elapsed/0.64)

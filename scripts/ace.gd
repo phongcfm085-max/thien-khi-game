@@ -40,6 +40,10 @@ var hit_beat=0
 var series=0
 var hit_series=-1
 var pet=Vector2.ZERO
+var rest=0.0
+
+func perch_phase(): return fmod(maxf(0,rest-0.5),4.8)
+func perching(): return rest>=0.5 and perch_phase()<1.6
 
 func charging(b) -> bool:
 	return active and b.action in HOLD and not b.fired
@@ -137,6 +141,7 @@ func default_point(b,reach:float) -> Vector2:
 	return nearest.p if nearest else b.pos+b.face*minf(reach,129)
 
 func limit_point(b,point:Vector2,reach:float) -> Vector2:
+	if b.wave: return b.map.slide(b.pos,(point-b.pos).limit_length(reach))
 	return (b.pos+(point-b.pos).limit_length(reach)).clamp(Vector2(35,76),Vector2(1294,694))
 
 func cancel(b):
@@ -394,11 +399,12 @@ func tick(b,dt:float):
 	feather=maxf(0,feather-dt)
 	if active:
 		var side=1 if b.face.x>=0 else -1
-		var perch=b.action=="idle" and sin(b.ticks*1.4)>0.25
+		rest=rest+dt if b.action=="idle" else 0.0
+		var perch=perching() and perch_phase()>0.4 and perch_phase()<1.35
 		var dest=b.pos+Vector2(side*(18 if perch else -30),-42 if perch else -52+sin(b.ticks*5)*4)
 		pet=dest if pet.distance_to(dest)>125 else pet.lerp(dest,1-exp(-dt*11))
 	switch_cd=maxf(0,switch_cd-dt)
-	for k in bench: bench[k]=maxf(0,bench[k]-dt)
+	for k in bench: bench[k]=maxf(0,bench[k]-dt*b.pace)
 	saved_time=maxf(0,saved_time-dt)
 	guard=maxf(0,guard-dt)
 	overdrive=maxf(0,overdrive-dt)

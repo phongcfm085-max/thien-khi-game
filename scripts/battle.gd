@@ -29,6 +29,8 @@ const RANKS = ["Slime rêu", "Dã thú", "Hộ vệ thạch anh"]
 var map = Forest.new()
 var wave=0
 var drain=false
+var drain_hits=0
+var round_end=-1.0
 var pace=1.0
 var pos = Forest.START
 var face = Vector2.RIGHT
@@ -425,7 +427,9 @@ func hurt_enemy(e:Dictionary,amount:int,strong:bool,burn:bool=false):
 	if e.hp<=0:
 		return
 	var dmg = roundi(amount*(1.25 if opened else 1.0))
-	if drain and combo%4==0: hp=mini(MAX_HP,hp+5)
+	if drain:
+		drain_hits+=1
+		if drain_hits%4==0: hp=mini(MAX_HP,hp+5)
 	combo += 1
 	best_combo = maxi(combo,best_combo)
 	combo_time = 2.25
@@ -450,8 +454,9 @@ func hurt_enemy(e:Dictionary,amount:int,strong:bool,burn:bool=false):
 		if wave:
 			if not nearest(3000,false):
 				hazards.clear()
-				state="won" if wave==3 else "boon"
-				sound("win" if wave==3 else "pickup")
+				round_end=0.65
+				invincible=1.0
+				fx("phoenix",e.p,0.60,160 if wave==3 else 82)
 		elif e.kind<2:
 			drops.append({"p":e.p,"name":"red" if killed%2==1 else "blue","time":0.0})
 			if killed == 5:
@@ -518,6 +523,11 @@ func enemy_windup(e:Dictionary):
 			var side:Vector2 = e.look.orthogonal()
 			for s in [-1,1]:
 				hazards.append({"p":pos+side*84*s,"t":0.0,"life":e.windup+0.18,"radius":44.0,"origin":e.p})
+		if wave and phase==2 and e.swing%3==0:
+			# Telegraph the outer paws first, then the centre. The gaps stay open.
+			for i in [-1,0,1]:
+				var at=map.slide(pos,e.look.orthogonal()*i*106.0)
+				hazards.append({"p":at,"t":0.0,"life":e.windup+0.24+(0.32 if i==0 else 0.0),"radius":34.0,"origin":e.p})
 		sound("warn")
 
 func tick_enemy(e:Dictionary,dt:float):
@@ -796,6 +806,11 @@ func tick(dt:float,move:Vector2,holding:bool):
 				# A successful counter may kill the guardian and clear all marks.
 				if hazards.is_empty(): break
 	tick_pickups(dt)
+	if wave and round_end>=0:
+		round_end-=dt
+		if round_end<=0:
+			state="won" if wave==3 else "boon"
+			sound("win" if wave==3 else "pickup")
 	path_cd -= dt
 	if path_cd<=0:
 		path_cd = 0.25
@@ -819,6 +834,7 @@ func cast_world(key:String,point:Vector2) -> bool:
 		return false
 	if pos.distance_to(point)>REACH+360:
 		point=pos+pos.direction_to(point)*(REACH+360)
+	if wave: point=map.slide(pos,point-pos)
 	point.x=clampf(point.x,68,1276)
 	point.y=clampf(point.y,79,685)
 	target={}
@@ -904,6 +920,11 @@ func raise_ward():
 func arena_round():
 	if wave==0: map=preload("res://scripts/arena.gd").new()
 	wave+=1
+	round_end=-1
+	ace.chain=0
+	ace.guard=0
+	ace.buffered=""
+	for key in ace.bench: ace.bench[key]=0
 	state="playing"
 	for list in [enemies,hazards,shots,meteors,drops,effects,numbers,ace.bolts,ace.marks,ace.pools]: list.clear()
 	pos=map.CENTER+Vector2(-62,30)

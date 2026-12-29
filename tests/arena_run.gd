@@ -3,6 +3,7 @@ class Play:
 	extends "res://scripts/main.gd"
 	var n=0
 	var gifts=0
+	var ending=0
 	var blue=false
 	func save_settings(): pass
 	func _ready():
@@ -42,6 +43,8 @@ class Play:
 				if f.blue: blue=true
 		super(dt)
 		if page in ["lost","won"]:
+			ending+=1
+			if ending<72: return
 			print("Arena ",page," wave ",b.wave," defeated ",b.killed," gifts ",gifts," blue ",blue)
 			get_tree().quit(0 if page=="won" and gifts==2 and blue else 1)
 		if n>5000: get_tree().quit(1)
